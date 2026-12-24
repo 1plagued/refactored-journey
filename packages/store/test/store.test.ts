@@ -1,14 +1,25 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
 import { createLab, injectFault, TEMPLATES } from '@packetfall/engine'
 import { LabStore } from '../src/index.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'packetfall-store-'))
 after(() => rmSync(root, { recursive: true, force: true }))
 const store = new LabStore(join(root, 'labs'))
+
+/** Run code against the same store in another process, the way an agent's MCP server does. */
+const elsewhere = (code: string) =>
+  spawn(
+    process.execPath,
+    ['--input-type=module', '-e', `import { LabStore } from ${JSON.stringify(new URL('../src/index.ts', import.meta.url).href)}\nconst store = new LabStore(${JSON.stringify(store.root)})\n${code}`],
+    { stdio: ['ignore', 'ignore', 'inherit'] },
+  )
 
 const make = (title: string) => {
   const lab = injectFault(createLab({ id: store.newId(title), title, spec: TEMPLATES['branch-office']!.spec }), { seed: 3 })
@@ -76,4 +87,36 @@ test('moved devices are remembered without touching the lab or the network', () 
   assert.deepEqual(store.positions(lab.id), { SW1: { x: 10, y: -20 } })
   assert.deepEqual(store.load(lab.id), lab)
   assert.deepEqual(store.network(lab), lab.broken)
+})
+
+test('watching reports changes from other programs, and not our own', async () => {
+  const lab = make('Watched')
+  // Let the system finish reporting the files written above.
+  await wait(200)
+  let changes = 0
+  const stop = store.watch(() => changes++)
+  try {
+    store.savePositions(lab.id, { SW1: { x: 1, y: 1 } })
+    await wait(300)
+    assert.equal(changes, 0)
+    await once(elsewhere(`store.nextHint(store.load('${lab.id}'))`), 'exit')
+    for (let i = 0; i < 40 && !changes; i++) await wait(50)
+    assert.ok(changes > 0)
+    assert.equal(store.hintsUsed(lab.id), 1)
+  } finally {
+    stop()
+  }
+})
+
+test('a lab can be read while another program is writing it', async () => {
+  const lab = make('Busy')
+  const writer = elsewhere(`const lab = store.load('${lab.id}'); for (let i = 0; i < 300; i++) store.save({ ...lab, ticket: 'Ticket ' + i })`)
+  const done = once(writer, 'exit')
+  let reads = 0
+  while (writer.exitCode === null) {
+    assert.equal(store.load(lab.id).title, 'Busy')
+    if (++reads % 20 === 0) await wait(1)
+  }
+  assert.deepEqual(await done, [0, null])
+  assert.equal(store.load(lab.id).ticket, 'Ticket 299')
 })

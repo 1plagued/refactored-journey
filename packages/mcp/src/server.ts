@@ -7,8 +7,8 @@ import { z } from 'zod'
 
 const INSTRUCTIONS = `Packetfall is a network simulator. You set up a broken network and the person fixes it.
 
-To make a lab: create_topology, then inject_fault, then write_ticket. Then tell them it is in the
-ticket list of the Packetfall app, or that they can run "npm run play -- <lab id>" in a terminal.
+To make a lab: create_topology, then inject_fault, then write_ticket. It shows up in the Packetfall
+app by itself, so then just tell them the ticket is in.
 
 - The engine decides what works. Never guess whether something is reachable: call check_solution.
 - You are not told the cause of a fault, so you can't spoil it. If you asked for a specific fault
@@ -118,6 +118,8 @@ export function createServer(store: LabStore): McpServer {
           ...(tier && { tier: tier as Tier }),
           ...(device && { device }),
         })
+        // They may have changed settings while it was healthy, which would hide the fault.
+        store.startOver(lab)
         store.save(lab)
         return { labId, status: 'broken', symptoms: symptoms(lab), next: 'Call write_ticket, using only these symptoms.' }
       }),
@@ -135,7 +137,7 @@ export function createServer(store: LabStore): McpServer {
         const lab = store.load(labId)
         if (!lab.fault) throw new Error('Call inject_fault first, so the ticket matches the symptoms.')
         store.save({ ...lab, ticket })
-        return { labId, status: 'ready', play: `npm run play -- ${labId}` }
+        return { labId, status: 'ready', next: 'Tell the player it is in the Packetfall app. Do not say what is wrong.' }
       }),
   )
 

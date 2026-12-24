@@ -95,3 +95,13 @@ test('mistakes come back as errors the agent can act on', async () => {
   assert.match((await call('write_ticket', { labId: healthy.data.labId, ticket: 'x' })).text, /inject_fault first/)
   assert.match((await call('check_solution', { labId: healthy.data.labId })).text, /not been broken yet/)
 })
+
+test('breaking a network the player already changed still leaves it broken', async () => {
+  const { labId } = (await call('create_topology', { title: 'Early bird', template: 'branch-office' })).data
+  const store = new LabStore(join(home, 'labs'))
+  const mine = store.network(store.load(labId))
+  mine.devices[0]!.hostname = 'MINE'
+  store.saveNetwork(labId, mine)
+  await call('inject_fault', { labId, seed: 1 })
+  assert.equal((await call('check_solution', { labId })).data.solved, false)
+})
