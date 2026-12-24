@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Tier } from '@packetfall/engine'
 import type { LabSummary } from '../shared/api.ts'
 import { AgentSetup } from './AgentSetup.tsx'
+import { Updates } from './Updates.tsx'
 
 const LEVELS: { tier?: Tier; name: string; about: string }[] = [
   { name: 'Anything', about: 'Could be any fault' },
@@ -66,6 +67,7 @@ export function TicketList({ labs, unread, onCreate, onOpen, onProblem }: {
       </section>
 
       <AgentSetup onProblem={onProblem} />
+      <Updates onProblem={onProblem} />
     </main>
   )
 }

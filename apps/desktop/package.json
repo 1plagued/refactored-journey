@@ -1,6 +1,6 @@
 {
   "name": "@packetfall/desktop",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "A network simulator where an AI agent breaks the network and you fix it.",
@@ -17,12 +17,12 @@
     "icon": "electron scripts/icon.cjs"
   },
   "devDependencies": {
-    "@packetfall/engine": "0.1.0",
-    "@packetfall/mcp": "0.1.0",
-    "@packetfall/store": "0.1.0",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
+    "@packetfall/engine": "0.1.0",
+    "@packetfall/mcp": "0.1.0",
+    "@packetfall/store": "0.1.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
@@ -30,6 +30,7 @@
     "@xterm/xterm": "^6.0.0",
     "@xyflow/react": "^13.1.0",
     "electron": "^45.8.2",
+    "electron-updater": "^6.8.11",
     "electron-vite": "^6.0.0",
     "playwright-core": "^1.66.1",
     "react": "^19.3.1",
