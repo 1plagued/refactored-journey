@@ -1,14 +1,14 @@
 import { randomInt } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { checkGoals, createLab, describeFailure, FAULT_TIERS, FAULT_TYPES, injectFault, symptoms, TEMPLATES } from '@packetfall/engine'
+import { createLab, FAULT_TIERS, FAULT_TYPES, injectFault, symptoms, TEMPLATES } from '@packetfall/engine'
 import type { Lab, NetworkSpec, Tier } from '@packetfall/engine'
 import type { LabStore } from '@packetfall/store'
 import { z } from 'zod'
 
 const INSTRUCTIONS = `Packetfall is a network simulator. You set up a broken network and the person fixes it.
 
-To make a lab: create_topology, then inject_fault, then write_ticket. Then tell them to run
-"npm run play -- <lab id>" in the Packetfall folder.
+To make a lab: create_topology, then inject_fault, then write_ticket. Then tell them it is in the
+ticket list of the Packetfall app, or that they can run "npm run play -- <lab id>" in a terminal.
 
 - The engine decides what works. Never guess whether something is reachable: call check_solution.
 - You are not told the cause of a fault, so you can't spoil it. If you asked for a specific fault
@@ -151,10 +151,7 @@ export function createServer(store: LabStore): McpServer {
       reply(() => {
         const lab = store.load(labId)
         if (!lab.fault) throw new Error('This lab has not been broken yet. Call inject_fault first.')
-        const results = checkGoals(store.network(lab), lab.goals)
-        const failing = results.filter((r) => !r.ok).map(describeFailure)
-        const score = { passing: results.length - failing.length, total: results.length, hintsUsed: store.hintsUsed(labId) }
-        return failing.length ? { solved: false, ...score, stillBroken: failing } : { solved: true, ...score, cause: lab.fault.cause }
+        return store.grade(lab)
       }),
   )
 
@@ -178,11 +175,7 @@ export function createServer(store: LabStore): McpServer {
     },
     () =>
       reply(() =>
-        store.list().map((lab) => ({
-          labId: lab.id,
-          title: lab.title,
-          status: !lab.fault ? 'healthy' : checkGoals(store.network(lab), lab.goals).every((g) => g.ok) ? 'solved' : 'broken',
-        })),
+        store.list().map((lab) => ({ labId: lab.id, title: lab.title, status: store.status(lab) })),
       ),
   )
 

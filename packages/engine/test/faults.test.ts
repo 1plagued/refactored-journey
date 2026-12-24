@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FAULT_TYPES, findFaults } from '../src/faults.ts'
-import { applyFix, checkGoals, createLab, injectFault, LabError, proveLab, symptoms } from '../src/lab.ts'
+import { applyFix, checkGoals, createLab, describeFailures, injectFault, LabError, proveLab, symptoms } from '../src/lab.ts'
 import { seeded } from '../src/random.ts'
 import { TEMPLATES } from '../src/templates.ts'
 import { office } from './helpers.ts'
@@ -59,7 +59,7 @@ test('a fix that does not work is not proven', () => {
 test('a network that never worked cannot become a lab', () => {
   const spec = structuredClone(TEMPLATES['branch-office']!.spec)
   spec.devices.find((d) => d.id === 'R2')!.routes = []
-  assert.throws(() => createLab({ id: 'x', title: 'x', spec }), (e: Error) => e instanceof LabError && /ACCT-PC1 can't reach PRINT-SRV/.test(e.message))
+  assert.throws(() => createLab({ id: 'x', title: 'x', spec }), (e: Error) => e instanceof LabError && /PRINT-SRV can't reach ACCT-PC1 \(192\.168\.10\.11\)/.test(e.message))
 })
 
 test('isolated hosts must stay apart, so opening everything up is not a fix', () => {
@@ -81,4 +81,11 @@ test('symptoms never mention the cause', () => {
     const lab = injectFault(office(), { seed })
     for (const line of [...symptoms(lab), lab.ticket]) assert.doesNotMatch(line, /vlan|mask|gateway|route|shut|SW\d|R\d/i)
   }
+})
+
+test('failures are grouped under the machine that is worst off', () => {
+  const lab = injectFault(office(), { type: 'wrong-vlan', device: 'SW2', seed: 5 })
+  const [only, ...rest] = describeFailures(checkGoals(lab.broken!, lab.goals), lab.baseline)
+  assert.equal(rest.length, 0)
+  assert.match(only!, /^(ACCT|SALES)-PC2 can't reach .+, .+ or FILE-SRV \(192\.168\.50\.20\)\.$/)
 })

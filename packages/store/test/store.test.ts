@@ -48,3 +48,32 @@ test('an unknown lab is a clear error, and an empty store lists nothing', () => 
   assert.throws(() => store.load('nope'), /no lab called nope/)
   assert.deepEqual(new LabStore(join(root, 'empty')).list(), [])
 })
+
+test('grading reads the saved network, and names the cause only once it is fixed', () => {
+  const lab = make('Grading')
+  const before = store.grade(lab)
+  assert.equal(before.solved, false)
+  assert.ok(before.passing < before.total && before.failing.length > 0)
+  assert.equal('cause' in before, false)
+  store.saveNetwork(lab.id, lab.baseline)
+  assert.deepEqual([store.grade(lab).solved, store.grade(lab).cause, store.status(lab)], [true, lab.fault!.cause, 'solved'])
+})
+
+test('a random lab is broken, fits the tier and gets a title that gives nothing away', () => {
+  for (const tier of [1, 2, 3] as const) {
+    const lab = store.createRandom(tier)
+    assert.equal(lab.fault!.tier, tier)
+    assert.equal(store.status(lab), 'broken')
+    assert.match(lab.title, /can't/)
+    assert.doesNotMatch(lab.title, /vlan|mask|gateway|route|shut|SW\d|R\d/i)
+  }
+})
+
+test('moved devices are remembered without touching the lab or the network', () => {
+  const lab = make('Map')
+  assert.deepEqual(store.positions(lab.id), {})
+  store.savePositions(lab.id, { SW1: { x: 10, y: -20 } })
+  assert.deepEqual(store.positions(lab.id), { SW1: { x: 10, y: -20 } })
+  assert.deepEqual(store.load(lab.id), lab)
+  assert.deepEqual(store.network(lab), lab.broken)
+})

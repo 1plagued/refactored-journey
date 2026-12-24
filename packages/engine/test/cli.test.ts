@@ -111,7 +111,7 @@ test('running-config can be typed back in to rebuild the device', () => {
 
 test('a host shows and changes its settings with ipconfig', () => {
   const { net, session, type } = consoleOn('ACCT-PC1')
-  assert.equal(session.prompt, 'C:\\>')
+  assert.equal(session.prompt, 'C:\\> ')
   assert.match(type('ipconfig')[0]!, /Default Gateway.*: 192\.168\.10\.1/)
   assert.match(type('ipconfig 192.168.10.50 255.255.255.0 192.168.99.1')[0]!, /not in the same subnet/)
   assert.match(type('ping 192.168.50.10')[0]!, /transmit failed/)
