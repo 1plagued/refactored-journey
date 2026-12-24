@@ -6,7 +6,10 @@ const POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-
 
 // Every package is a dev dependency, so all code is bundled and the app ships without node_modules.
 export default defineConfig({
-  main: {},
+  main: {
+    // The MCP server ships inside the app, so agents can start it without Node or this repo.
+    build: { rolldownOptions: { input: { index: 'src/main/index.ts', mcp: 'src/main/mcp.ts' } } },
+  },
   preload: {
     // Sandboxed preload scripts can't be ES modules.
     build: { rolldownOptions: { output: { format: 'cjs', entryFileNames: '[name].cjs' } } },

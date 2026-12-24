@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { createLab, injectFault, TEMPLATES } from '@packetfall/engine'
 import { APP, launch } from './drive.ts'
 import type { Driver } from './drive.ts'
@@ -55,7 +57,6 @@ test('a lab the agent makes shows up, and its answer never reaches the window', 
   const healthy = createLab({ id: 'from-agent', title: 'Karen cannot print', spec: TEMPLATES['branch-office']!.spec })
   const lab = { ...injectFault(healthy, { type: 'missing-route', seed: 1 }), ticket: 'The printer is broken again.' }
   d.store.save(lab)
-  await d.page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await button(/Karen cannot print/).click()
   await d.page.getByText('The printer is broken again.').waitFor()
 
@@ -146,18 +147,76 @@ test('a device opens from the keyboard', async () => {
   await backToList()
 })
 
+test('one click connects an agent, and its tickets and hints show up as it works', async () => {
+  await button('Connect Claude app').click()
+  await d.page.getByText('Quit Claude and open it again').waitFor()
+
+  // Start the server exactly as the agent would, from the settings the button wrote.
+  const { command, args, env } = JSON.parse(readFileSync(join(d.home, 'Claude', 'claude_desktop_config.json'), 'utf8')).mcpServers.packetfall
+  const agent = new Client({ name: 'test', version: '1' })
+  await agent.connect(new StdioClientTransport({ command, args, env, stderr: 'ignore' }))
+  const call = async (name: string, input: Record<string, unknown>) => {
+    const { content, isError } = await agent.callTool({ name, arguments: input })
+    const [{ text }] = content as [{ text: string }]
+    assert.ok(!isError, text)
+    return JSON.parse(text)
+  }
+  try {
+    // On the list, a new ticket appears and is marked.
+    const { labId } = await call('create_topology', { title: 'Payroll is down', template: 'branch-office' })
+    await button(/Not broken yet.*Payroll is down/).click()
+    await d.page.getByText('Nothing is broken here').waitFor()
+
+    // Breaking the network somebody is looking at swaps it for the broken one.
+    await call('inject_fault', { labId, seed: 4 })
+    await button('Give me a hint').waitFor()
+    await call('write_ticket', { labId, ticket: 'Nobody gets paid until this works.' })
+    await d.page.getByText('Nobody gets paid until this works.').waitFor()
+    const { hint } = await call('give_hint', { labId })
+    await d.page.locator('.hints').getByText(hint).waitFor()
+
+    // Over an open ticket, a new one is announced and doesn't take over the screen.
+    const second = await call('create_topology', { title: 'Phones are dead', template: 'branch-office' })
+    await call('inject_fault', { labId: second.labId, seed: 5 })
+    await d.page.getByText('New ticket: Phones are dead').waitFor()
+    await d.page.getByRole('heading', { name: 'Payroll is down' }).waitFor()
+    await button('Later').click()
+    await backToList()
+    await button(/Phones are dead.*New/).click()
+    await d.page.getByRole('heading', { name: 'Phones are dead' }).waitFor()
+
+    const third = await call('create_topology', { title: 'Wifi is haunted', template: 'branch-office' })
+    await call('inject_fault', { labId: third.labId, seed: 6 })
+    await button('Open it').click()
+    await d.page.getByRole('heading', { name: 'Wifi is haunted' }).waitFor()
+    await backToList()
+    assert.equal(await d.page.locator('.new').count(), 0)
+  } finally {
+    await agent.close()
+  }
+})
+
+test('if an agent loses its connection, the button to connect it comes back', async () => {
+  await d.page.locator('.agents .connected').waitFor()
+  writeFileSync(join(d.home, 'Claude', 'claude_desktop_config.json'), '{}')
+  await d.page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await button('Connect Claude app').waitFor()
+})
+
 test('the page is walled off from the computer and the internet', async () => {
   const reach = await d.page.evaluate(async () => ({
     node: typeof (globalThis as any).require + typeof (globalThis as any).process,
     web: await fetch('https://example.com').then(() => 'reached', () => 'blocked'),
     popup: window.open('https://example.com') === null,
     badPlace: await (window as any).packetfall.savePositions('from-agent', { NOPE: { x: 0, y: 0 } }).catch((e: Error) => e.message),
+    badAgent: await (window as any).packetfall.connectAgent('../evil').catch((e: Error) => e.message),
     badId: await (window as any).packetfall.openLab('../../secrets').catch((e: Error) => e.message),
   }))
   assert.equal(reach.node, 'undefinedundefined')
   assert.equal(reach.web, 'blocked')
   assert.equal(reach.popup, true)
   assert.match(reach.badId, /not a lab id/)
+  assert.match(reach.badAgent, /can't set up/)
   assert.match(reach.badPlace, /no device called NOPE/)
   assert.equal(d.app.windows().length, 1)
 })

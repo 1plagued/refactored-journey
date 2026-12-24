@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/server.ts",
+  "exports": {
+    ".": "./src/server.ts",
+    "./main": "./src/main.ts"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@packetfall/engine": "0.1.0",

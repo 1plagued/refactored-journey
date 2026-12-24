@@ -14,14 +14,16 @@ export function TicketPanel({ lab, bench, onLeave, onReopen, onProblem }: {
   onProblem(error: unknown): void
 }) {
   const [grade, setGrade] = useState<Grade>()
-  const [hints, setHints] = useState(lab.hints)
+  // Hints come from the button here or from your agent. They only ever add up, so the longer list is the newer one.
+  const [asked, setAsked] = useState(lab.hints)
+  const hints = asked.length > lab.hints.length ? asked : lab.hints
   const [confirming, setConfirming] = useState(false)
 
   /** Anything that reads or replaces the saved network has to wait for the last change to land. */
   const after = (work: () => Promise<void>) => () => void bench.saved().then(work).catch(onProblem)
 
   const check = after(async () => setGrade(await api.grade(lab.id)))
-  const hint = after(async () => setHints(await api.nextHint(lab.id)))
+  const hint = after(async () => setAsked(await api.nextHint(lab.id)))
   const leave = after(async () => onLeave())
   const startOver = after(async () => {
     await api.resetLab(lab.id)

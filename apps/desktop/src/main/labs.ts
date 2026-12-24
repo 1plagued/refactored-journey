@@ -1,9 +1,10 @@
 import type { NetworkConfig } from '@packetfall/engine'
 import type { LabStore } from '@packetfall/store'
+import type { AgentApi } from './agents.ts'
 import type { Api } from '../shared/api.ts'
 
 /** The window's requests, answered from the same lab files the agent uses. */
-export function labApi(store: LabStore): Api {
+export function labApi(store: LabStore): Omit<Api, keyof AgentApi> {
   const hintsGiven = (id: string) => store.load(id).fault?.hints.slice(0, store.hintsUsed(id)) ?? []
   return {
     async listLabs() {
@@ -47,8 +48,7 @@ export function labApi(store: LabStore): Api {
       store.savePositions(id, positions)
     },
     async resetLab(id) {
-      const lab = store.load(id)
-      store.saveNetwork(id, lab.broken ?? lab.baseline)
+      store.startOver(store.load(id))
     },
     async grade(id) {
       return store.grade(store.load(id))

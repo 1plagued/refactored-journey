@@ -73,27 +73,32 @@ to reverse until then.
 
 **Done when:** an agent makes a lab over MCP, and you can fix it and get it graded.
 
-### v0.2: the actual app (built, app not yet run on Windows or Linux)
+### v0.2: the actual app (done)
 - [x] Electron window with the topology on a canvas and a console tab per device
 - [x] Ticket list, ticket panel, check button, hint button
 - [x] Watch a ping move hop by hop, from the engine's own record of every cable crossed
 - [x] Consoles that act like a console port: `?` answers at once, Tab, history, Ctrl+Z
 - [x] Light and dark, following the system
-- [x] Tests that drive the real app, passing on macOS
+- [x] Tests that drive the real app, passing on Windows, macOS and Linux
 - [x] The map remembers where devices were dragged to, with a button to tidy it up
 - [x] An app icon
-- [ ] The same app tests passing on Windows and Linux. They run when a pull request is open
 
-### v0.3: agent and app live together
-- A lab made by the agent pops up in the open app
-- One-click setup for connecting an agent
-- **Risk to test early:** starting the MCP server from the installed app on Windows, where
-  desktop apps handle input and output differently. Fallback: the app serves MCP on localhost.
+### v0.3: agent and app live together (built, not yet run on Windows or Linux)
+- [x] A lab made by the agent shows up in the open app. Over an open ticket it is only announced
+- [x] Tickets and hints from the agent appear in the open ticket as they are written
+- [x] One-click setup for the Claude app and Claude Code, and settings to paste into any other agent
+- [x] The MCP server ships inside the app, so agents don't need Node or this repo
+- [ ] **The risk:** starting that server from the app on Windows, where desktop apps handle input
+  and output differently. The app tests do exactly this, so CI will tell. Fallback: the app
+  serves MCP on localhost.
 
 ### v0.4: installers
 - Windows `.exe`, macOS `.dmg`, Linux AppImage and `.deb`, built automatically
 - Without paid code signing, Windows and macOS show a scary warning on first open.
   Apple's developer program is a yearly fee. That's a decision for when we get here.
+- Agents start the MCP server with the app's own program, so leave Electron's `runAsNode` fuse on
+- An AppImage runs from a new folder each time, so connecting an agent there has to point at the
+  AppImage file itself
 
 ### v1.0: something you'd hand to a stranger
 - Drag-and-drop network builder, save and share labs as files
@@ -132,7 +137,7 @@ It's a long way off, but three choices now keep it possible:
 - In the terminal client, `?` needs Enter after it, and Ctrl+Z suspends the game on macOS and Linux
   instead of meaning `end`. The app does both properly.
 - Playing the same lab in the app and the terminal at once isn't handled. The last change wins.
-- The app looks for new labs when its window gets focus, not the moment an agent makes one (v0.3).
+- An agent has to be connected again if the app is moved to another folder.
 - There's one built-in network. Agents can design their own.
 - Lab files hold the answer in plain text, so don't peek.
 

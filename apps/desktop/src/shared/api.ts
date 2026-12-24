@@ -25,6 +25,20 @@ export interface OpenLab {
   positions: Positions
 }
 
+export type AgentId = 'claude-desktop' | 'claude-code'
+
+export interface Agent {
+  id: AgentId
+  /** Whether it is on this computer, and whether it already knows how to start our MCP server. */
+  state: 'missing' | 'ready' | 'connected'
+}
+
+export interface Agents {
+  agents: Agent[]
+  /** What to paste into any other agent's MCP settings. */
+  settings: string
+}
+
 /** Everything the window can ask the main process to do. */
 export interface Api {
   listLabs(): Promise<LabSummary[]>
@@ -35,7 +49,19 @@ export interface Api {
   resetLab(id: string): Promise<void>
   grade(id: string): Promise<Grade>
   nextHint(id: string): Promise<string[]>
+  agents(): Promise<Agents>
+  connectAgent(id: AgentId): Promise<Agents>
+  copyAgentSettings(): Promise<void>
 }
+
+/** What the page sees as `window.packetfall`. */
+export interface Bridge extends Api {
+  /** Calls back when another program, such as your agent, changes a lab. Returns a way to stop. */
+  onLabsChanged(listener: () => void): () => void
+}
+
+/** The one message the main process sends without being asked. */
+export const LABS_CHANGED = 'labs-changed'
 
 export const API_METHODS: (keyof Api)[] = [
   'listLabs',
@@ -46,4 +72,7 @@ export const API_METHODS: (keyof Api)[] = [
   'resetLab',
   'grade',
   'nextHint',
+  'agents',
+  'connectAgent',
+  'copyAgentSettings',
 ]
