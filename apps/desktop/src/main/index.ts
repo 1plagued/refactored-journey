@@ -1,14 +1,15 @@
 import { existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, session, shell } from 'electron'
+import { app, autoUpdater as systemUpdater, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, session, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
-import { autoUpdater } from 'electron-updater'
+import { AppImageUpdater, autoUpdater } from 'electron-updater'
 import { LabStore } from '@packetfall/store'
 import icon from '../../build/icon.png?asset'
 import { API_METHODS, LABS_CHANGED, UPDATE_STATUS } from '../shared/api.ts'
 import type { Api } from '../shared/api.ts'
 import { agentApi } from './agents.ts'
+import { ownAppImage } from './appimage.ts'
 import { labApi } from './labs.ts'
 import { updateApi } from './updates.ts'
 
@@ -23,6 +24,7 @@ function isOurPage(address: string): boolean {
   return address.startsWith('file:') && relative(page, fileURLToPath(address)) === ''
 }
 
+/** The same repo as in electron-builder.ts. */
 const DOWNLOADS = 'https://github.com/1plagued/refactored-journey/releases/latest'
 /** Lets a copy that runs from source practise updating. electron-updater reads this file, and installed apps ignore it. */
 const practice = !app.isPackaged && existsSync(join(app.getAppPath(), 'dev-app-update.yml'))
@@ -70,7 +72,13 @@ function menu(): Menu {
 }
 
 function answerWindow(store: LabStore): void {
-  if (practice) autoUpdater.forceDevUpdateConfig = true
+  // electron-updater calls anything with a deb's marker file a deb. The two are packed from one folder at the same
+  // time, so an AppImage can end up with that file too.
+  const updater = ownAppImage(process.execPath, process.env) ? new AppImageUpdater() : autoUpdater
+  if (practice) updater.forceDevUpdateConfig = true
+  // An AppImage starts its new version before this one has quit, and only one copy may run. electron-updater sends
+  // this through Electron's own updater once the new version is in place.
+  systemUpdater.on('before-quit-for-update', () => app.releaseSingleInstanceLock())
   const api: Api = {
     ...labApi(store),
     ...agentApi(() => ({
@@ -83,7 +91,7 @@ function answerWindow(store: LabStore): void {
     })),
     ...updateApi({
       version: app.getVersion(),
-      ...((app.isPackaged || practice) && { updater: autoUpdater }),
+      ...((app.isPackaged || practice) && { updater }),
       // macOS only lets signed apps replace themselves, and we don't have a certificate yet.
       manual: process.platform === 'darwin',
       openDownloads: () => shell.openExternal(DOWNLOADS),

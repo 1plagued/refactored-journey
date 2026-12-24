@@ -1,0 +1,42 @@
+# Builds the installers, then installs, updates and drives them. ci.yml and release.yml both run this.
+name: Installers
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Desktop Linux comes with this, and AppImages need it to open.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fuse3
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run test:installers -w apps/desktop
+        env:
+          # electron-builder doesn't sign Mac apps in pull requests, to protect the certificate. We only have a
+          # stand-in signature, and without it a pull request tests a different app than the one we release.
+          CSC_FOR_PULL_REQUEST: true
+      # The latest*.yml files tell installed apps what the newest version is.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            apps/desktop/dist/Packetfall-*
+            apps/desktop/dist/latest*.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

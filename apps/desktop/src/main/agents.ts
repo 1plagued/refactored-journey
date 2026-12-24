@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync
 import { delimiter, dirname, join } from 'node:path'
 import { isDeepStrictEqual, promisify } from 'node:util'
 import type { Agent, AgentId, Agents, Api } from '../shared/api.ts'
+import { ownAppImage } from './appimage.ts'
 
 const NAME = 'packetfall'
 
@@ -30,11 +31,10 @@ type Settings = { mcpServers?: Record<string, Partial<Launch>> } & Record<string
 
 /** Setting up the agents we know. `computer` is asked each time, so tests can point it somewhere harmless. */
 export function agentApi(computer: () => Computer): AgentApi {
-  const launch = ({ program, server, env }: Computer): Launch => ({
-    command: program,
-    args: [server],
+  const launch = (at: Computer): Launch => ({
+    ...(fromAppImage(at) ?? { command: at.program, args: [at.server] }),
     // An agent has to use the same lab folder as this window.
-    env: { ELECTRON_RUN_AS_NODE: '1', ...(env['PACKETFALL_HOME'] && { PACKETFALL_HOME: env['PACKETFALL_HOME'] }) },
+    env: { ELECTRON_RUN_AS_NODE: '1', ...(at.env['PACKETFALL_HOME'] && { PACKETFALL_HOME: at.env['PACKETFALL_HOME'] }) },
   })
 
   const isConnected = (settings: Settings | undefined, at: Computer): boolean => {
@@ -91,13 +91,33 @@ export function agentApi(computer: () => Computer): AgentApi {
     agents,
     async connectAgent(id) {
       if (!Object.hasOwn(connect, id)) throw new Error(`Packetfall can't set up ${id}.`)
+      mustStayPut(computer())
       await connect[id](computer())
       return agents()
     },
     async copyAgentSettings() {
+      mustStayPut(computer())
       computer().copy((await agents()).settings)
     },
   }
+}
+
+/**
+ * An AppImage is unpacked into a new folder every time it runs. So agents start the file itself, and it finds the
+ * server in whichever folder it got. Its launcher puts --no-sandbox first on some systems, which plain Node
+ * refuses, but not when the flag is there already. After the -- Node ignores it.
+ */
+function fromAppImage({ program, server, env }: Computer): Pick<Launch, 'command' | 'args'> | undefined {
+  const own = ownAppImage(program, env)
+  if (!own) return undefined
+  const path = JSON.stringify(server.slice(own.folder.length))
+  return { command: own.file, args: ['-e', `import(require('node:url').pathToFileURL(process.env.APPDIR + ${path}))`, '--', '--no-sandbox'] }
+}
+
+/** Opened from its disk image or the Downloads folder, a Mac app runs from a place that is about to disappear. */
+function mustStayPut({ program }: Computer): void {
+  if (!/^\/Volumes\/Packetfall[^/]*\/Packetfall\.app\/|\/AppTranslocation\//.test(program)) return
+  throw new Error("Agents can't find Packetfall where it is now. Quit it, drag it into your Applications folder and open it from there, then try again.")
 }
 
 const desktopFile = ({ appData }: Computer) => join(appData, 'Claude', 'claude_desktop_config.json')

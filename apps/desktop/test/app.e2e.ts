@@ -8,7 +8,7 @@ import { after, before, test } from 'node:test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { createLab, injectFault, TEMPLATES } from '@packetfall/engine'
-import { APP, launch } from './drive.ts'
+import { APP, INSTALLED, launch } from './drive.ts'
 import type { Driver } from './drive.ts'
 
 let d: Driver
@@ -223,13 +223,15 @@ test('the page is walled off from the computer and the internet', async () => {
   assert.equal(d.app.windows().length, 1)
 })
 
+const fromSource = { skip: INSTALLED ? 'only for a copy that runs from source' : false }
+
 /** Run a second copy of the app from another folder, with any extra files it should find there. */
 async function withCopy(name: string, files: Record<string, string>, work: (copy: Driver) => Promise<void>) {
   const parent = mkdtempSync(join(tmpdir(), 'packetfall-copy-'))
   const folder = join(parent, name)
   for (const part of ['out', 'package.json']) cpSync(join(APP, part), join(folder, part), { recursive: true })
   for (const [file, text] of Object.entries(files)) writeFileSync(join(folder, file), text)
-  const copy = await launch(folder)
+  const copy = await launch({ folder })
   try {
     await work(copy)
     assert.deepEqual(copy.complaints, [])
@@ -239,18 +241,18 @@ async function withCopy(name: string, files: Record<string, string>, work: (copy
   }
 }
 
-test('the app works from a folder with an unusual name', () =>
+test('the app works from a folder with an unusual name', fromSource, () =>
   withCopy('My ~ [games] #1', {}, async ({ page }) => {
     await page.getByRole('button', { name: /^Tier 1/ }).click()
     await page.locator('.react-flow__node[data-id="SW1"]').waitFor()
   }))
 
-test('a copy that runs from source says how to update', async () => {
+test('a copy that runs from source says how to update', fromSource, async () => {
   await button('Check for updates').click()
   await d.page.getByText('running from source').waitFor()
 })
 
-test('checking for updates finds a newer release', async () => {
+test('checking for updates finds a newer release', fromSource, async () => {
   const { version } = JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8'))
   let released: string | undefined
   const server = createServer((request, response) => {

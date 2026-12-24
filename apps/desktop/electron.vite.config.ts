@@ -1,6 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
 
+/** Lists the licenses of everything that ends up in the bundle. The installers carry these files. */
+const license = { fileName: 'licenses.md' }
+
 /** The page may only load its own files. Left out in dev, where Vite needs inline scripts. */
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:"
 
@@ -8,7 +11,7 @@ const POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-
 export default defineConfig({
   main: {
     // The MCP server ships inside the app, so agents can start it without Node or this repo.
-    build: { rolldownOptions: { input: { index: 'src/main/index.ts', mcp: 'src/main/mcp.ts' } } },
+    build: { license, rolldownOptions: { input: { index: 'src/main/index.ts', mcp: 'src/main/mcp.ts' } } },
   },
   preload: {
     // Sandboxed preload scripts can't be ES modules.
@@ -16,7 +19,7 @@ export default defineConfig({
   },
   renderer: {
     // Keep fonts as files. Inlined ones would be data: URLs, which the policy blocks.
-    build: { assetsInlineLimit: 0 },
+    build: { license, assetsInlineLimit: 0 },
     plugins: [
       react(),
       {
