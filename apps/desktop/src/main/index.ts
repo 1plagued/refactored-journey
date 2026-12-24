@@ -1,0 +1,90 @@
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, session } from 'electron'
+import type { MenuItemConstructorOptions } from 'electron'
+import { LabStore } from '@packetfall/store'
+import icon from '../../build/icon.png?asset'
+import { API_METHODS } from '../shared/api.ts'
+import { labApi } from './labs.ts'
+
+const here = fileURLToPath(new URL('.', import.meta.url))
+const page = join(here, '../renderer/index.html')
+/** Set by electron-vite in dev, so the page reloads as it is edited. */
+const devServer = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
+const home = devServer ?? pathToFileURL(page).href
+
+let window: BrowserWindow | undefined
+
+function open(): void {
+  window = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 860,
+    minHeight: 560,
+    show: false,
+    title: 'Packetfall',
+    icon,
+    autoHideMenuBar: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12191e' : '#e7ebee',
+    webPreferences: { preload: join(here, '../preload/index.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
+  })
+  // Tests drive the app without putting a window in front of whatever you are doing.
+  if (!process.env['PACKETFALL_HIDDEN']) window.once('ready-to-show', () => window?.show())
+  window.on('closed', () => (window = undefined))
+  // This is a single page with no links out. Nothing should ever navigate or open a window.
+  window.webContents.on('will-navigate', (event) => event.preventDefault())
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  void (devServer ? window.loadURL(devServer) : window.loadFile(page))
+}
+
+function menu(): Menu {
+  const view: MenuItemConstructorOptions[] = [
+    { role: 'resetZoom' },
+    { role: 'zoomIn' },
+    { role: 'zoomOut' },
+    { type: 'separator' },
+    { role: 'togglefullscreen' },
+    ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' } as const]),
+  ]
+  return Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' } as const] : []),
+    { role: 'fileMenu' },
+    { role: 'editMenu' },
+    { label: 'View', submenu: view },
+    { role: 'windowMenu' },
+  ])
+}
+
+function answerWindow(): void {
+  const api = labApi(new LabStore())
+  for (const name of API_METHODS) {
+    const run = api[name] as (...args: unknown[]) => Promise<unknown>
+    ipcMain.handle(name, (event, ...args) => {
+      if (!event.senderFrame?.url.startsWith(home)) throw new Error('Only the Packetfall window can do that.')
+      return run(...args)
+    })
+  }
+}
+
+app.setName('Packetfall')
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', () => {
+    if (window?.isMinimized()) window.restore()
+    window?.focus()
+  })
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+  app.on('activate', () => {
+    if (!window && app.isReady()) open()
+  })
+  void app.whenReady().then(() => {
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, allow) => allow(false))
+    // Macs ignore the window's icon. An installed app gets its dock icon from the bundle instead.
+    if (!app.isPackaged) app.dock?.setIcon(icon)
+    Menu.setApplicationMenu(menu())
+    answerWindow()
+    open()
+  })
+}
