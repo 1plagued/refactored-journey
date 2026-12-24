@@ -1,0 +1,8 @@
+{
+  "name": "@packetfall/play",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/play.ts",
+  "dependencies": { "@packetfall/engine": "0.1.0", "@packetfall/store": "0.1.0" }
+}
