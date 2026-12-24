@@ -1,0 +1,137 @@
+# Packetfall: plan
+
+> Packetfall is the working name. `refactored-journey` was the placeholder.
+> The name is free on npm as of 2026-12-24.
+
+## What it is
+
+A desktop network simulator where an AI agent breaks a network and you fix it.
+
+1. You tell your agent "give me a nasty tier 2 ticket, no spoilers."
+2. The agent uses Packetfall's MCP tools to build a network, break it, and write the ticket.
+3. You troubleshoot in the app through a Cisco-style command line.
+4. The app grades the fix. The agent can only hand out hints.
+
+It has to run on Windows, macOS and Linux.
+
+## The one rule everything hangs on
+
+**The AI never decides what the network does. The engine does.**
+
+An agent can ask for a fault, but only the engine applies it, simulates it and grades it.
+Every lab is proven three ways before a player sees it:
+
+| Check | Must be true |
+|---|---|
+| Before the break | Every connection that should work does |
+| After the break | At least one of them fails |
+| After the known fix, typed through the same CLI the player uses | Everything works again |
+
+If any check fails, the lab is rejected. That means no unsolvable tickets.
+
+## How it fits together
+
+```
+ your AI agent ──MCP──▶ packages/mcp ──┐
+                                       ├──▶ packages/engine   (all the network logic)
+ you ──▶ packages/play (terminal) ─────┤
+ you ──▶ apps/desktop (v0.2) ──────────┘
+                    packages/store = lab files on disk, shared by all of them
+```
+
+- **engine**: plain TypeScript with no dependencies, no file access and no UI. It can run
+  anywhere, including a browser demo later.
+- **store**: saves labs under `~/.packetfall/labs`, so the agent and the player see the same lab.
+- **mcp**: a thin layer that turns tool calls into engine calls.
+- **play**: a terminal client, so labs are playable before the real UI exists.
+
+### Desktop shell: Electron, not Tauri
+
+The earlier idea was Tauri. I changed it for these reasons:
+
+- The engine and MCP server are TypeScript and need Node to run. Electron ships with Node.
+  Tauri doesn't, so we'd have to compile and bundle a separate helper for each OS.
+- Electron uses the same browser engine on all three systems. Tauri uses whatever each OS has,
+  and Linux is the shaky one.
+- Tauri also needs Rust for every build.
+
+The cost is a much bigger download. Nothing before v0.2 depends on this choice, so it's cheap
+to reverse until then.
+
+## Roadmap
+
+### v0.1: engine and first broken lab (built, not yet run on Windows or Linux)
+- [x] Hosts, switches, routers and cables
+- [x] ARP, MAC learning, flooding, VLANs, trunks, static routes, TTL
+- [x] `ping` and `traceroute` that follow the real forwarding path, with a hop-by-hop trace
+- [x] CLI with modes, abbreviations, `?` help and tab completion
+- [x] Five faults: wrong VLAN, bad gateway, wrong mask, shut interface, missing route
+- [x] The three-way proof above
+- [x] MCP tools: `create_topology`, `inject_fault`, `write_ticket`, `check_solution`, `give_hint`, `list_labs`
+- [x] Playable in a terminal
+- [x] Automated tests, passing on macOS
+- [ ] The same tests passing on Windows and Linux. The CI file is written and runs once a
+      pull request is open
+
+**Done when:** an agent makes a lab over MCP, and you can fix it and get it graded.
+
+### v0.2: the actual app
+- Electron window with the topology on a canvas and a console tab per device
+- Ticket panel, check button, hint button
+- Watch a ping move hop by hop, using the trace the engine already records
+
+### v0.3: agent and app live together
+- A lab made by the agent pops up in the open app
+- One-click setup for connecting an agent
+- **Risk to test early:** starting the MCP server from the installed app on Windows, where
+  desktop apps handle input and output differently. Fallback: the app serves MCP on localhost.
+
+### v0.4: installers
+- Windows `.exe`, macOS `.dmg`, Linux AppImage and `.deb`, built automatically
+- Without paid code signing, Windows and macOS show a scary warning on first open.
+  Apple's developer program is a yearly fee. That's a decision for when we get here.
+
+### v1.0: something you'd hand to a stranger
+- Drag-and-drop network builder, save and share labs as files
+- More topologies, multi-fault tickets, difficulty that means something
+
+### After v1, roughly in order
+- Router-on-a-stick, layer 3 switches
+- DHCP and DNS (it's always DNS)
+- ACLs and NAT
+- Spanning tree, port security, err-disabled ports
+- OSPF, last, because it brings timers and neighbor states
+
+### v10: story mode
+You're the new hire on a network team. You learn the CLI from the first `enable`, then how to
+troubleshoot in layers, then you take tickets that get worse.
+
+It's a long way off, but three choices now keep it possible:
+- A lab is plain data (network, goals, ticket, hints), so a chapter can be a list of labs.
+- Goals are checked by the engine, so a lesson can check progress the same way a ticket does.
+- The CLI is part of the engine, so a tutorial can see which command was typed and react.
+
+## Where it's simpler than real gear, on purpose
+
+- It copies behavior. It doesn't run Cisco IOS, and it only knows the commands we add.
+- Time doesn't pass. Tables don't age out and there's no latency.
+- No spanning tree yet, so a switching loop is a broadcast storm. The engine detects it and stops.
+- A router drops the packet that triggers ARP, like Cisco gear, so the first ping or two can fail
+  on a healthy network. Grading allows for this.
+- No proxy ARP. Cisco routers have it on by default and it can hide a wrong mask, so the
+  wrong-mask fault uses a mask that's too small, which breaks either way.
+- Static routes need a next hop on a directly connected network.
+- Config saves by itself. `write memory` is accepted but isn't needed.
+
+## Known gaps in v0.1
+
+- `?` needs Enter after it. Real gear answers as soon as you press it. The app console will too.
+- Ctrl+Z doesn't mean `end`. On macOS and Linux it suspends the game (`fg` brings it back).
+- There's one built-in network. Agents can design their own.
+- Lab files hold the answer in plain text, so don't peek.
+
+## Decisions for you
+
+1. **Name.** Is Packetfall good? If so, I can rename the GitHub repo.
+2. **Electron.** Any objection before v0.2 starts?
+3. **License.** None needed while the repo is private. Pick one before making it public.

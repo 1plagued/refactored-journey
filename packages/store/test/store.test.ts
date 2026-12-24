@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import { createLab, injectFault, TEMPLATES } from '@packetfall/engine'
+import { LabStore } from '../src/index.ts'
+
+const root = mkdtempSync(join(tmpdir(), 'packetfall-store-'))
+after(() => rmSync(root, { recursive: true, force: true }))
+const store = new LabStore(join(root, 'labs'))
+
+const make = (title: string) => {
+  const lab = injectFault(createLab({ id: store.newId(title), title, spec: TEMPLATES['branch-office']!.spec }), { seed: 3 })
+  store.save(lab)
+  return lab
+}
+
+test('a lab survives saving and loading', () => {
+  const lab = make('Printer is down!')
+  assert.match(lab.id, /^printer-is-down-[0-9a-f]{6}$/)
+  assert.deepEqual(store.load(lab.id), lab)
+})
+
+test('the player starts from the broken network, and progress does not change the lab', () => {
+  const lab = make('Progress')
+  const mine = store.network(lab)
+  assert.deepEqual(mine, lab.broken)
+  mine.devices[0]!.hostname = 'CHANGED'
+  store.saveNetwork(lab.id, mine)
+  assert.equal(store.network(lab).devices[0]!.hostname, 'CHANGED')
+  assert.deepEqual(store.load(lab.id), lab)
+})
+
+test('hints go in order and stop at the last one', () => {
+  const lab = make('Hints')
+  const numbers = [1, 2, 3, 4].map(() => store.nextHint(lab).number)
+  assert.deepEqual(numbers, [1, 2, 3, 3])
+  assert.equal(store.hintsUsed(lab.id), 3)
+})
+
+test('a lab id cannot point outside the store', () => {
+  for (const id of ['../secrets', '..', 'a/b', 'a\\b', '', 'C:']) assert.throws(() => store.load(id), /not a lab id/, id)
+  assert.equal(existsSync(join(root, 'secrets')), false)
+})
+
+test('an unknown lab is a clear error, and an empty store lists nothing', () => {
+  assert.throws(() => store.load('nope'), /no lab called nope/)
+  assert.deepEqual(new LabStore(join(root, 'empty')).list(), [])
+})

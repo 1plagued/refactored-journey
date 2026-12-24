@@ -1,0 +1,23 @@
+{
+  "name": "packetfall",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A network simulator where an AI agent breaks the network and you fix it.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "node --test \"packages/*/test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "play": "node packages/play/src/main.ts",
+    "mcp": "node packages/mcp/src/main.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}

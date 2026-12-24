@@ -1,0 +1,57 @@
+# Packetfall
+
+A desktop network simulator. An AI agent breaks a network over MCP, and the player fixes it
+through a Cisco-style CLI. See `PLAN.md` for the roadmap and the reasons behind decisions.
+
+## Commands
+
+Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no build step.
+
+- `npm install`
+- `npm test`: all tests
+- `node --test packages/engine/test/forwarding.test.ts`: one test file
+- `npm run typecheck`
+- `npm run play`: play the newest lab in a terminal, or make one if there are none
+- `npm run mcp`: start the MCP server on stdio
+
+## Layout
+
+- `packages/engine`: network model, forwarding, CLI, faults, lab proof and grading
+- `packages/store`: lab files on disk (`PACKETFALL_HOME`, default `~/.packetfall`)
+- `packages/mcp`: MCP server, a thin layer over engine and store
+- `packages/play`: terminal client
+- `apps/desktop`: Electron app, not started (v0.2)
+
+## Rules that must hold
+
+1. **The engine decides what the network does.** Never let a client, an MCP tool or a model say
+   whether something is reachable. Call the engine.
+2. **The engine stays pure.** No dependencies, no Node APIs, no I/O, no clock, no `Math.random`.
+   Randomness comes from a seed that is passed in.
+3. **No lab ships unproven.** Every lab goes through `proveLab`: healthy, then broken, then fixed.
+   The fix is a list of CLI commands, so the proof also shows the player can type it.
+4. **No spoilers over MCP.** Before a lab is solved, tools return symptoms only, plus one hint at a
+   time from `give_hint`. Never return the fault, its device or its fix.
+5. **It runs on Windows, macOS and Linux.** Use `node:path` and `node:os` for paths. Keep npm
+   scripts free of shell syntax such as `&&`, `rm` or `VAR=x`.
+6. **Nothing but MCP messages on stdout in `packages/mcp`.** Log to stderr.
+
+## Conventions
+
+- Only TypeScript that Node can strip: no enums, namespaces or constructor parameter properties.
+  Imports end in `.ts`, and type imports use `import type`.
+- Config is plain JSON (`NetworkConfig`). ARP and MAC tables live in `Network` and are never saved.
+- Adding a fault: add it to `faults.ts` with its fix commands and three hints. `faults.test.ts`
+  picks it up and proves every place it can be applied.
+- Adding a CLI command: add a pattern to the table for its mode in `cli/`. Abbreviations, `?` and
+  tab completion come from the pattern.
+- When behavior differs from real gear on purpose, list it in `PLAN.md` under "Where it's simpler
+  than real gear".
+- Use our own names and icons, not Cisco's.
+- Tests describe network behavior ("floods an unknown destination in the same VLAN only"), not
+  function names.
+
+## Scope
+
+v0.1 is the engine, five faults, MCP and terminal play. Don't add OSPF, spanning tree, ACLs or
+DHCP early. Story mode is v10. Keep it possible, but don't build for it.
