@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { createLab, injectFault, TEMPLATES } from '@packetfall/engine'
-import { launch } from './drive.ts'
+import { APP, launch } from './drive.ts'
 import type { Driver } from './drive.ts'
 
 let d: Driver
@@ -10,6 +13,18 @@ after(() => d.close())
 
 const button = (name: string | RegExp) => d.page.getByRole('button', { name })
 const node = (id: string) => d.page.locator(`.react-flow__node[data-id="${id}"]`)
+/** Wait until the map has finished fitting itself to the window, however slowly this machine draws. */
+const settled = (id: string) =>
+  node(id).evaluate(async (device) => {
+    let last = ''
+    for (let still = 0; still < 5; ) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      const { x, y, width } = device.getBoundingClientRect()
+      const now = `${x} ${y} ${width}`
+      still = now === last ? still + 1 : 0
+      last = now
+    }
+  })
 const backToList = async () => {
   await button('All tickets').click()
   await d.page.getByRole('heading', { name: 'New ticket' }).waitFor()
@@ -95,8 +110,7 @@ test('a ping plays back on the map', async () => {
 test('devices stay where you drag them, until you tidy the map', async () => {
   const where = async () => node('SW2').evaluate((e) => (e as unknown as { style: { transform: string } }).style.transform)
   await button(/Karen cannot print/).click()
-  await node('SW2').waitFor()
-  await d.page.waitForTimeout(200)
+  await settled('SW2')
   const planned = await where()
   assert.equal(await button('Tidy up the map').count(), 0)
 
@@ -146,6 +160,21 @@ test('the page is walled off from the computer and the internet', async () => {
   assert.match(reach.badId, /not a lab id/)
   assert.match(reach.badPlace, /no device called NOPE/)
   assert.equal(d.app.windows().length, 1)
+})
+
+test('the app works from a folder with an unusual name', async () => {
+  const parent = mkdtempSync(join(tmpdir(), 'packetfall-copy-'))
+  const folder = join(parent, 'My ~ [games] #1')
+  for (const part of ['out', 'package.json']) cpSync(join(APP, part), join(folder, part), { recursive: true })
+  const copy = await launch(folder)
+  try {
+    await copy.page.getByRole('button', { name: /^Tier 1/ }).click()
+    await copy.page.locator('.react-flow__node[data-id="SW1"]').waitFor()
+    assert.deepEqual(copy.complaints, [])
+  } finally {
+    await copy.close()
+    rmSync(parent, { recursive: true, force: true, maxRetries: 5 })
+  }
 })
 
 test('nothing went wrong in the page along the way', () => {

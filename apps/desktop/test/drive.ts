@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, resolve } from 'node:path'
 import { _electron } from 'playwright-core'
 import type { ElectronApplication, Page } from 'playwright-core'
 import { LabStore } from '@packetfall/store'
@@ -17,17 +16,22 @@ export interface Driver {
   close(): Promise<void>
 }
 
+/** Where the built app is. It can't end in a slash: on Windows that would escape the quote Playwright puts after it. */
+export const APP = resolve(import.meta.dirname, '..')
+
 /** Start the built app in a hidden window, with its own empty lab folder. */
-export async function launch(): Promise<Driver> {
+export async function launch(folder = APP): Promise<Driver> {
+  const linuxRunner = process.platform === 'linux' && Boolean(process.env['CI'])
   const home = mkdtempSync(join(tmpdir(), 'packetfall-app-'))
   const app = await _electron.launch({
     args: [
-      fileURLToPath(new URL('..', import.meta.url)),
+      folder,
       `--user-data-dir=${join(home, 'profile')}`,
       // GitHub's Linux machines don't allow the sandbox helper. Everywhere else it stays on.
-      ...(process.platform === 'linux' && process.env['CI'] ? ['--no-sandbox'] : []),
+      ...(linuxRunner ? ['--no-sandbox'] : []),
     ],
-    env: { ...(process.env as Record<string, string>), PACKETFALL_HOME: home, PACKETFALL_HIDDEN: '1' },
+    // Hidden windows seem to draw about once a second on those machines, and nobody is there to be disturbed.
+    env: { ...(process.env as Record<string, string>), PACKETFALL_HOME: home, PACKETFALL_HIDDEN: linuxRunner ? '' : '1' },
   })
   const page = await app.firstWindow()
   const complaints: string[] = []

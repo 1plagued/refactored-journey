@@ -1,5 +1,5 @@
-import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, session } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { LabStore } from '@packetfall/store'
@@ -11,7 +11,12 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 const page = join(here, '../renderer/index.html')
 /** Set by electron-vite in dev, so the page reloads as it is edited. */
 const devServer = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
-const home = devServer ?? pathToFileURL(page).href
+
+/** Compares paths, not addresses, because Chromium and Node escape characters such as ~ and [ differently. */
+function isOurPage(address: string): boolean {
+  if (devServer) return address.startsWith(devServer)
+  return address.startsWith('file:') && relative(page, fileURLToPath(address)) === ''
+}
 
 let window: BrowserWindow | undefined
 
@@ -60,7 +65,7 @@ function answerWindow(): void {
   for (const name of API_METHODS) {
     const run = api[name] as (...args: unknown[]) => Promise<unknown>
     ipcMain.handle(name, (event, ...args) => {
-      if (!event.senderFrame?.url.startsWith(home)) throw new Error('Only the Packetfall window can do that.')
+      if (!event.senderFrame || !isOurPage(event.senderFrame.url)) throw new Error('Only the Packetfall window can do that.')
       return run(...args)
     })
   }
