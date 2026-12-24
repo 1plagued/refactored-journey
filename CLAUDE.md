@@ -57,6 +57,10 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
 - `LabStore.watch` sees other programs' changes because every write starts as a temporary file in the
   labs folder. Write lab files through `#write` only, or the app won't notice.
 - Tests must never touch real agent settings. `drive.ts` swaps the home and settings folders.
+- The app's version is the one in `apps/desktop/package.json`. Updates compare it, so raise it for every
+  release.
+- `updates.ts` never checks or downloads by itself. To practise in a copy that runs from source, put a
+  `dev-app-update.yml` in `apps/desktop`. See the update test in `app.e2e.ts`.
 - Console keys live in `line-editor.ts`, which needs no terminal or window to test.
 - When behavior differs from real gear on purpose, list it in `PLAN.md` under "Where it's simpler
   than real gear".
@@ -66,6 +70,6 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
 
 ## Scope
 
-v0.1 was the engine, five faults, MCP and terminal play. v0.2 was the desktop app. v0.3 connects
-agents to it live. Don't add OSPF, spanning tree, ACLs or
+v0.1 was the engine, five faults, MCP and terminal play. v0.2 was the desktop app. v0.3 connected
+agents to it live. v0.4 is installers and updates. Don't add OSPF, spanning tree, ACLs or
 DHCP early. Story mode is v10. Keep it possible, but don't build for it.

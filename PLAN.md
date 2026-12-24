@@ -83,17 +83,24 @@ to reverse until then.
 - [x] The map remembers where devices were dragged to, with a button to tidy it up
 - [x] An app icon
 
-### v0.3: agent and app live together (built, not yet run on Windows or Linux)
+### v0.3: agent and app live together (done)
 - [x] A lab made by the agent shows up in the open app. Over an open ticket it is only announced
 - [x] Tickets and hints from the agent appear in the open ticket as they are written
 - [x] One-click setup for the Claude app and Claude Code, and settings to paste into any other agent
 - [x] The MCP server ships inside the app, so agents don't need Node or this repo
-- [ ] **The risk:** starting that server from the app on Windows, where desktop apps handle input
-  and output differently. The app tests do exactly this, so CI will tell. Fallback: the app
-  serves MCP on localhost.
+- [x] **The risk:** starting that server from the app on Windows, where desktop apps handle input
+  and output differently. The app tests do exactly this, and pass there
 
-### v0.4: installers
-- Windows `.exe`, macOS `.dmg`, Linux AppImage and `.deb`, built automatically
+### v0.4: installers and updates
+- [x] A **Check for updates** button: check, download, then restart to finish. It only looks when pressed
+- [ ] Windows `.exe`, macOS `.dmg`, Linux AppImage and `.deb`, built automatically
+- [ ] A real update from one installed version to the next, tried on each system. So far the button has
+  only been tested against a pretend release
+- Updates need releases that anyone can download, so not from a private repo (see Decisions)
+- Updates on macOS need a signed app. Until then the button opens the download page there. Once we can
+  sign, set `manual` to false in `main/index.ts` and build a `.zip` next to the `.dmg`
+- electron-builder's `publish` setting has to name the repo that holds the releases, and so does
+  `DOWNLOADS` in `main/index.ts`
 - Without paid code signing, Windows and macOS show a scary warning on first open.
   Apple's developer program is a yearly fee. That's a decision for when we get here.
 - Agents start the MCP server with the app's own program, so leave Electron's `runAsNode` fuse on
@@ -145,3 +152,6 @@ It's a long way off, but three choices now keep it possible:
 
 1. **Name.** Is Packetfall good? If so, I can rename the GitHub repo.
 2. **License.** None needed while the repo is private. Pick one before making it public.
+3. **Where releases live.** The update button can't see a private repo. Either make this repo public, or
+   keep the code private and put only the installers in a second, public repo.
+4. **Apple's developer program.** Without it, Mac players download each update by hand.
