@@ -22,7 +22,7 @@ export class Session {
 
   get prompt(): string {
     const { device, mode } = this.#context
-    return device.kind === 'host' ? 'C:\\>' : `${device.hostname}${PROMPTS[mode]}`
+    return device.kind === 'host' ? 'C:\\> ' : `${device.hostname}${PROMPTS[mode]}`
   }
 
   get closed(): boolean {

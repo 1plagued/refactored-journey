@@ -8,13 +8,18 @@
     "node": ">=22.18"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
-    "test": "node --test \"packages/*/test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit",
+    "app": "npm run start -w apps/desktop",
+    "app:dev": "npm run dev -w apps/desktop",
     "play": "node packages/play/src/main.ts",
-    "mcp": "node packages/mcp/src/main.ts"
+    "mcp": "node packages/mcp/src/main.ts",
+    "test": "node --test \"packages/*/test/**/*.test.ts\" \"apps/*/test/**/*.test.ts\"",
+    "test:app": "npm run test:app -w apps/desktop",
+    "typecheck": "tsc --noEmit",
+    "posttypecheck": "tsc --noEmit -p apps/desktop"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

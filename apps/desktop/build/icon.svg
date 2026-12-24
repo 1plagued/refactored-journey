@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A network jack seen from the front. One of its pins is letting a packet fall. -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#0d7ba6"/>
+  <g transform="translate(512 512) scale(1.16) translate(-512 -503)">
+    <path fill="#0e1519" d="M282 262h460a34 34 0 0 1 34 34v352a34 34 0 0 1-34 34h-72v62a34 34 0 0 1-34 34H388a34 34 0 0 1-34-34v-62h-72a34 34 0 0 1-34-34V296a34 34 0 0 1 34-34z"/>
+    <path stroke="#a9c3d0" stroke-width="46" d="M336 262v116M424 262v116M600 262v116M688 262v116"/>
+    <path stroke="#ffb02e" stroke-width="46" d="M512 262v186"/>
+    <circle cx="512" cy="592" r="82" fill="#ffb02e"/>
+  </g>
+</svg>

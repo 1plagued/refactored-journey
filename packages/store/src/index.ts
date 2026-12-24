@@ -1,8 +1,22 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { Lab, NetworkConfig } from '@packetfall/engine'
+import { checkGoals, createLab, describeFailures, headline, injectFault, TEMPLATES } from '@packetfall/engine'
+import type { Lab, NetworkConfig, Tier } from '@packetfall/engine'
+
+export type Positions = Record<string, { x: number; y: number }>
+
+export interface Grade {
+  solved: boolean
+  passing: number
+  total: number
+  hintsUsed: number
+  /** What still doesn't work, in plain words. */
+  failing: string[]
+  /** What was wrong. Only here once the lab is solved. */
+  cause?: string
+}
 
 /**
  * One folder per lab. Each file has one writer, so the agent and the player never overwrite
@@ -10,6 +24,7 @@ import type { Lab, NetworkConfig } from '@packetfall/engine'
  *   lab.json      the lab itself, written when it is made, broken or given a ticket
  *   network.json  the player's network as it is now
  *   hints.json    how many hints have been given
+ *   map.json      where the player dragged devices on the map
  */
 export class LabStore {
   root: string
@@ -21,6 +36,16 @@ export class LabStore {
   newId(base: string): string {
     const slug = base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'lab'
     return `${slug}-${randomBytes(3).toString('hex')}`
+  }
+
+  /** Make a broken office network, for playing without an agent. */
+  createRandom(tier?: Tier): Lab {
+    const healthy = createLab({ id: 'new', title: '', spec: TEMPLATES['branch-office']!.spec })
+    const broken = injectFault(healthy, { seed: randomInt(2 ** 32), ...(tier && { tier }) })
+    const title = headline(broken)
+    const lab = { ...broken, id: this.newId(title), title }
+    this.save(lab)
+    return lab
   }
 
   save(lab: Lab): void {
@@ -52,6 +77,34 @@ export class LabStore {
 
   saveNetwork(id: string, config: NetworkConfig): void {
     this.#write(id, 'network.json', config)
+  }
+
+  /** Devices the player has moved on the map. The rest go wherever the app puts them. */
+  positions(id: string): Positions {
+    return this.#read<Positions>(id, 'map.json') ?? {}
+  }
+
+  savePositions(id: string, positions: Positions): void {
+    this.#write(id, 'map.json', positions)
+  }
+
+  /** Test the player's saved network. Every client grades through here, so they always agree. */
+  grade(lab: Lab): Grade {
+    const results = checkGoals(this.network(lab), lab.goals)
+    const passing = results.filter((r) => r.ok).length
+    const solved = passing === results.length
+    return {
+      solved,
+      passing,
+      total: results.length,
+      hintsUsed: this.hintsUsed(lab.id),
+      failing: describeFailures(results, lab.baseline),
+      ...(solved && lab.fault && { cause: lab.fault.cause }),
+    }
+  }
+
+  status(lab: Lab): 'healthy' | 'broken' | 'solved' {
+    return !lab.fault ? 'healthy' : this.grade(lab).solved ? 'solved' : 'broken'
   }
 
   hintsUsed(id: string): number {

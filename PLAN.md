@@ -60,7 +60,7 @@ to reverse until then.
 
 ## Roadmap
 
-### v0.1: engine and first broken lab (built, not yet run on Windows or Linux)
+### v0.1: engine and first broken lab (done)
 - [x] Hosts, switches, routers and cables
 - [x] ARP, MAC learning, flooding, VLANs, trunks, static routes, TTL
 - [x] `ping` and `traceroute` that follow the real forwarding path, with a hop-by-hop trace
@@ -69,16 +69,20 @@ to reverse until then.
 - [x] The three-way proof above
 - [x] MCP tools: `create_topology`, `inject_fault`, `write_ticket`, `check_solution`, `give_hint`, `list_labs`
 - [x] Playable in a terminal
-- [x] Automated tests, passing on macOS
-- [ ] The same tests passing on Windows and Linux. The CI file is written and runs once a
-      pull request is open
+- [x] Automated tests passing on Windows, macOS and Linux
 
 **Done when:** an agent makes a lab over MCP, and you can fix it and get it graded.
 
-### v0.2: the actual app
-- Electron window with the topology on a canvas and a console tab per device
-- Ticket panel, check button, hint button
-- Watch a ping move hop by hop, using the trace the engine already records
+### v0.2: the actual app (built, app not yet run on Windows or Linux)
+- [x] Electron window with the topology on a canvas and a console tab per device
+- [x] Ticket list, ticket panel, check button, hint button
+- [x] Watch a ping move hop by hop, from the engine's own record of every cable crossed
+- [x] Consoles that act like a console port: `?` answers at once, Tab, history, Ctrl+Z
+- [x] Light and dark, following the system
+- [x] Tests that drive the real app, passing on macOS
+- [x] The map remembers where devices were dragged to, with a button to tidy it up
+- [x] An app icon
+- [ ] The same app tests passing on Windows and Linux. They run when a pull request is open
 
 ### v0.3: agent and app live together
 - A lab made by the agent pops up in the open app
@@ -123,15 +127,16 @@ It's a long way off, but three choices now keep it possible:
 - Static routes need a next hop on a directly connected network.
 - Config saves by itself. `write memory` is accepted but isn't needed.
 
-## Known gaps in v0.1
+## Known gaps
 
-- `?` needs Enter after it. Real gear answers as soon as you press it. The app console will too.
-- Ctrl+Z doesn't mean `end`. On macOS and Linux it suspends the game (`fg` brings it back).
+- In the terminal client, `?` needs Enter after it, and Ctrl+Z suspends the game on macOS and Linux
+  instead of meaning `end`. The app does both properly.
+- Playing the same lab in the app and the terminal at once isn't handled. The last change wins.
+- The app looks for new labs when its window gets focus, not the moment an agent makes one (v0.3).
 - There's one built-in network. Agents can design their own.
 - Lab files hold the answer in plain text, so don't peek.
 
 ## Decisions for you
 
 1. **Name.** Is Packetfall good? If so, I can rename the GitHub repo.
-2. **Electron.** Any objection before v0.2 starts?
-3. **License.** None needed while the repo is private. Pick one before making it public.
+2. **License.** None needed while the repo is private. Pick one before making it public.

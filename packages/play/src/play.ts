@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline'
-import { checkGoals, describeFailure, Network, Session, shortInterface } from '@packetfall/engine'
+import { Network, Session, shortInterface } from '@packetfall/engine'
 import type { Lab } from '@packetfall/engine'
 import type { LabStore } from '@packetfall/store'
 
@@ -63,15 +63,11 @@ export async function play(options: {
   reader.on('SIGINT', () => reader.close())
 
   const check = (): string => {
-    const results = checkGoals(net.config, lab.goals)
-    const failing = results.filter((r) => !r.ok)
-    if (failing.length) {
-      return [`Not yet. ${results.length - failing.length} of ${results.length} checks pass.`, ...failing.map((f) => `  ${describeFailure(f)}`)].join('\n')
-    }
-    const used = store.hintsUsed(lab.id)
+    const { solved, passing, total, failing, hintsUsed, cause } = store.grade(lab)
+    if (!solved) return [`Not yet. ${passing} of ${total} checks pass.`, ...failing.map((f) => `  ${f}`)].join('\n')
     return [
-      `Fixed. All ${results.length} checks pass, with ${used} hint${used === 1 ? '' : 's'} used.`,
-      ...(lab.fault ? [`What was wrong: ${lab.fault.cause}`] : []),
+      `Fixed. All ${total} checks pass, with ${hintsUsed} hint${hintsUsed === 1 ? '' : 's'} used.`,
+      ...(cause ? [`What was wrong: ${cause}`] : []),
     ].join('\n')
   }
 
@@ -106,7 +102,7 @@ export async function play(options: {
   say('\nType help to see what you can do.')
 
   const prompt = () => {
-    reader.setPrompt(session ? session.prompt + (session.prompt.endsWith('\\>') ? ' ' : '') : 'packetfall> ')
+    reader.setPrompt(session?.prompt ?? 'packetfall> ')
     reader.prompt()
   }
   prompt()

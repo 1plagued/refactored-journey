@@ -190,3 +190,27 @@ test('a bad spec is rejected with every problem listed', () => {
     },
   )
 })
+
+test('a capture records each cable crossed, in order, there and back', () => {
+  const n = twoRouters()
+  n.ping('A', '10.2.0.10')
+  const { crossings, result } = n.captures.at(-1)!
+  assert.equal(result.status, 'reply')
+  assert.deepEqual(
+    crossings.map((c) => `${c.tick} ${c.kind} ${c.from.device}>${c.to.device}`),
+    ['1 ping A>R1', '2 ping R1>R2', '3 ping R2>B', '4 reply B>R2', '5 reply R2>R1', '6 reply R1>A'],
+  )
+})
+
+test('flooded copies cross their cables at the same moment', () => {
+  const n = oneSwitch()
+  n.probe('A', '10.0.0.2')
+  const flooded = n.captures[0]!.crossings.filter((c) => c.tick === 2)
+  assert.deepEqual(flooded.map((c) => c.to.device).sort(), ['B', 'C'])
+})
+
+test('only the latest probes are kept', () => {
+  const n = oneSwitch()
+  n.ping('A', '10.0.0.2', 50)
+  assert.equal(n.captures.length, 20)
+})

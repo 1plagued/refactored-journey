@@ -1,0 +1,38 @@
+{
+  "name": "@packetfall/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A network simulator where an AI agent breaks the network and you fix it.",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "prestart": "install-electron",
+    "start": "electron-vite preview",
+    "predev": "install-electron",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "pretest:app": "electron-vite build",
+    "test:app": "node --test test/app.e2e.ts",
+    "preicon": "install-electron",
+    "icon": "electron scripts/icon.cjs"
+  },
+  "devDependencies": {
+    "@packetfall/engine": "0.1.0",
+    "@packetfall/store": "0.1.0",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "@xyflow/react": "^13.1.0",
+    "electron": "^45.8.2",
+    "electron-vite": "^6.0.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.6"
+  }
+}

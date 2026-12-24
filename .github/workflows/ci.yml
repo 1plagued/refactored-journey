@@ -25,3 +25,5 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Linux runners have no screen, so give the app a virtual one.
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run test:app

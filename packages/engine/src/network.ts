@@ -1,10 +1,12 @@
 import { inSubnet, networkOf, prefixLength } from './ip.ts'
 import { getDevice, getInterface, peerOf } from './model.ts'
-import type { DeviceConfig, InterfaceConfig, NetworkConfig } from './model.ts'
+import type { DeviceConfig, Endpoint, InterfaceConfig, NetworkConfig } from './model.ts'
 
 const BROADCAST = 'ffff.ffff.ffff'
 /** Far more than any loop-free lab needs. Going past it means frames are circling. */
 const STORM_LIMIT = 5000
+/** Enough for one whole ping or traceroute command. */
+const CAPTURE_LIMIT = 20
 /** Cisco routers and most hosts start here or higher. High enough for any lab. */
 const DEFAULT_TTL = 128
 
@@ -47,6 +49,23 @@ export type ProbeResult =
   | { status: 'reply' | 'unreachable' | 'ttl-exceeded'; from: string }
   | { status: 'timeout' | 'no-route' }
 
+/** One frame going down one cable. Frames with the same tick are in flight together. */
+export interface Crossing {
+  tick: number
+  from: Endpoint
+  to: Endpoint
+  kind: 'arp' | 'ping' | 'reply' | 'error'
+}
+
+/** Everything one probe did, so a client can play it back. */
+export interface Capture {
+  from: string
+  to: string
+  result: ProbeResult
+  trace: TraceEvent[]
+  crossings: Crossing[]
+}
+
 export interface Route {
   source: 'connected' | 'static' | 'gateway'
   network: string
@@ -68,6 +87,11 @@ interface Runtime {
   waiting: { nextHop: string; iface: string; packet: IpPayload }[]
 }
 
+function kindOf({ payload }: Frame): Crossing['kind'] {
+  if (payload.type === 'arp') return 'arp'
+  return payload.icmp === 'echo' ? 'ping' : payload.icmp === 'reply' ? 'reply' : 'error'
+}
+
 /**
  * A running network. Config is the saved truth; ARP and MAC tables are learned here and
  * thrown away. Time does not pass: each probe runs until no frame is left in flight.
@@ -75,8 +99,12 @@ interface Runtime {
 export class Network {
   config: NetworkConfig
   trace: TraceEvent[] = []
+  /** The latest probes, oldest first. */
+  captures: Capture[] = []
   #runtime = new Map<string, Runtime>()
-  #queue: { device: string; iface: string; frame: Frame }[] = []
+  #queue: { tick: number; device: string; iface: string; frame: Frame }[] = []
+  #crossings: Crossing[] = []
+  #tick = 0
   #results = new Map<number, ProbeResult>()
   #nextProbe = 1
   #step = 0
@@ -140,7 +168,16 @@ export class Network {
   /** Send one echo request and run the network until it goes quiet. */
   probe(from: string, to: string, ttl = DEFAULT_TTL): ProbeResult {
     this.trace = []
+    this.#crossings = []
     this.#step = 0
+    this.#tick = 0
+    const result = this.#probe(from, to, ttl)
+    this.captures.push({ from, to, result, trace: this.trace, crossings: this.#crossings })
+    if (this.captures.length > CAPTURE_LIMIT) this.captures.shift()
+    return result
+  }
+
+  #probe(from: string, to: string, ttl: number): ProbeResult {
     const device = this.device(from)
     const id = this.#nextProbe++
     if (this.#owns(device, to)) return { status: 'reply', from: to }
@@ -187,7 +224,8 @@ export class Network {
   #run(): void {
     let handled = 0
     while (this.#queue.length) {
-      const { device, iface, frame } = this.#queue.shift()!
+      const { tick, device, iface, frame } = this.#queue.shift()!
+      this.#tick = tick
       if (++handled > STORM_LIMIT) {
         this.#log(device, iface, 'storm', 'broadcast storm: frames are looping between switches')
         this.#queue = []
@@ -210,7 +248,9 @@ export class Network {
       this.#log(device.id, iface, 'drop', 'interface is down')
       return
     }
-    this.#queue.push({ device: peer.device, iface: peer.iface, frame })
+    const tick = this.#tick + 1
+    this.#crossings.push({ tick, from: { device: device.id, iface }, to: { ...peer }, kind: kindOf(frame) })
+    this.#queue.push({ tick, device: peer.device, iface: peer.iface, frame })
   }
 
   // --- Switching ---------------------------------------------------------------------------

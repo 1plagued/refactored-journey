@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict'
+import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { createLab, injectFault, TEMPLATES } from '@packetfall/engine'
+import { APP, launch } from './drive.ts'
+import type { Driver } from './drive.ts'
+
+let d: Driver
+before(async () => void (d = await launch()))
+after(() => d.close())
+
+const button = (name: string | RegExp) => d.page.getByRole('button', { name })
+const node = (id: string) => d.page.locator(`.react-flow__node[data-id="${id}"]`)
+/** Wait until the map has finished fitting itself to the window, however slowly this machine draws. */
+const settled = (id: string) =>
+  node(id).evaluate(async (device) => {
+    let last = ''
+    for (let still = 0; still < 5; ) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      const { x, y, width } = device.getBoundingClientRect()
+      const now = `${x} ${y} ${width}`
+      still = now === last ? still + 1 : 0
+      last = now
+    }
+  })
+const backToList = async () => {
+  await button('All tickets').click()
+  await d.page.getByRole('heading', { name: 'New ticket' }).waitFor()
+}
+
+test('a player makes a ticket, fixes it in the console and gets it graded', async () => {
+  await button(/^Tier 2/).click()
+  await node('SW1').waitFor()
+  const lab = d.store.list()[0]!
+  assert.equal(lab.fault!.tier, 2)
+
+  await button('Check my fix').click()
+  await d.page.getByText('Not yet').waitFor()
+
+  const { device, fix, cause } = lab.fault!
+  const isHost = lab.baseline.devices.find((x) => x.id === device)!.kind === 'host'
+  await d.type(device, ...(isHost ? fix : ['enable', 'configure terminal', ...fix, 'end']))
+  await button('Check my fix').click()
+  await d.page.getByText(cause).waitFor()
+  // The agent grades the same files, so it has to agree.
+  assert.equal(d.store.grade(lab).solved, true)
+
+  await backToList()
+  await d.page.getByText('Fixed').waitFor()
+})
+
+test('a lab the agent makes shows up, and its answer never reaches the window', async () => {
+  const healthy = createLab({ id: 'from-agent', title: 'Karen cannot print', spec: TEMPLATES['branch-office']!.spec })
+  const lab = { ...injectFault(healthy, { type: 'missing-route', seed: 1 }), ticket: 'The printer is broken again.' }
+  d.store.save(lab)
+  await d.page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await button(/Karen cannot print/).click()
+  await d.page.getByText('The printer is broken again.').waitFor()
+
+  const opened: string = await d.page.evaluate(async () => JSON.stringify(await (window as any).packetfall.openLab('from-agent')))
+  for (const secret of [lab.fault!.cause, lab.fault!.type, ...lab.fault!.hints]) assert.equal(opened.includes(secret), false)
+
+  await button('Give me a hint').click()
+  await d.page.getByText(lab.fault!.hints[0]).waitFor()
+  await button('Another hint').waitFor()
+  await backToList()
+})
+
+test('the console answers ? at once, and Tab finishes words', async () => {
+  await button(/Karen cannot print/).click()
+  await d.type('SW1')
+  await d.page.keyboard.type('sh')
+  await d.page.keyboard.press('Tab')
+  await d.page.keyboard.type('?')
+  const text = await d.type('SW1')
+  assert.match(text, /SW1>show \?/)
+  assert.match(text, /^ {2}vlan/m)
+  assert.match(text, /SW1>show$/m)
+  await backToList()
+})
+
+test('changes are kept when you leave, and starting over undoes them', async () => {
+  await button(/Karen cannot print/).click()
+  await d.type('SW2', 'enable', 'configure terminal', 'hostname RENAMED')
+  await backToList()
+  await button(/Karen cannot print/).click()
+  await node('SW2').click()
+  await d.page.locator('.xterm-rows').getByText('RENAMED>').waitFor()
+
+  await button('Start over').click()
+  await d.page.getByText('Undo every change').waitFor()
+  await button('Start over').click()
+  await d.page.getByText('Pick a device on the map').waitFor()
+  assert.match(await d.type('SW2'), /^SW2>/m)
+  await backToList()
+})
+
+test('a ping plays back on the map', async () => {
+  await button(/Karen cannot print/).click()
+  await d.type('ACCT-PC1', 'ping 192.168.10.12')
+  await d.page.locator('.playback').getByText('ACCT-PC1 to 192.168.10.12').waitFor()
+  await button('Replay').click()
+  await d.page.locator('.packet.ping').first().waitFor()
+  await d.page.locator('.packet.reply').first().waitFor()
+  await backToList()
+})
+
+test('devices stay where you drag them, until you tidy the map', async () => {
+  const where = async () => node('SW2').evaluate((e) => (e as unknown as { style: { transform: string } }).style.transform)
+  await button(/Karen cannot print/).click()
+  await settled('SW2')
+  const planned = await where()
+  assert.equal(await button('Tidy up the map').count(), 0)
+
+  const box = (await node('SW2').boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await d.page.mouse.move(x, y)
+  await d.page.mouse.down()
+  await d.page.mouse.move(x + 60, y - 30, { steps: 6 })
+  await d.page.mouse.up()
+  await button('Tidy up the map').waitFor()
+  assert.notEqual(await where(), planned)
+  // Dragging is not clicking, so no console should have opened.
+  await d.page.getByText('Pick a device on the map').waitFor()
+
+  await backToList()
+  await button(/Karen cannot print/).click()
+  await button('Tidy up the map').waitFor()
+  const saved = d.store.positions('from-agent')['SW2']!
+  assert.equal(await where(), `translate(${saved.x}px, ${saved.y}px)`)
+
+  await button('Tidy up the map').click()
+  await button('Tidy up the map').waitFor({ state: 'detached' })
+  assert.equal(await where(), planned)
+  await backToList()
+  assert.deepEqual(d.store.positions('from-agent'), {})
+})
+
+test('a device opens from the keyboard', async () => {
+  await button(/Karen cannot print/).click()
+  await node('R1').focus()
+  await d.page.keyboard.press('Enter')
+  await d.page.getByRole('tabpanel', { name: 'R1' }).getByText('R1>').waitFor()
+  await backToList()
+})
+
+test('the page is walled off from the computer and the internet', async () => {
+  const reach = await d.page.evaluate(async () => ({
+    node: typeof (globalThis as any).require + typeof (globalThis as any).process,
+    web: await fetch('https://example.com').then(() => 'reached', () => 'blocked'),
+    popup: window.open('https://example.com') === null,
+    badPlace: await (window as any).packetfall.savePositions('from-agent', { NOPE: { x: 0, y: 0 } }).catch((e: Error) => e.message),
+    badId: await (window as any).packetfall.openLab('../../secrets').catch((e: Error) => e.message),
+  }))
+  assert.equal(reach.node, 'undefinedundefined')
+  assert.equal(reach.web, 'blocked')
+  assert.equal(reach.popup, true)
+  assert.match(reach.badId, /not a lab id/)
+  assert.match(reach.badPlace, /no device called NOPE/)
+  assert.equal(d.app.windows().length, 1)
+})
+
+test('the app works from a folder with an unusual name', async () => {
+  const parent = mkdtempSync(join(tmpdir(), 'packetfall-copy-'))
+  const folder = join(parent, 'My ~ [games] #1')
+  for (const part of ['out', 'package.json']) cpSync(join(APP, part), join(folder, part), { recursive: true })
+  const copy = await launch(folder)
+  try {
+    await copy.page.getByRole('button', { name: /^Tier 1/ }).click()
+    await copy.page.locator('.react-flow__node[data-id="SW1"]').waitFor()
+    assert.deepEqual(copy.complaints, [])
+  } finally {
+    await copy.close()
+    rmSync(parent, { recursive: true, force: true, maxRetries: 5 })
+  }
+})
+
+test('nothing went wrong in the page along the way', () => {
+  // The test above asks for a blocked address on purpose.
+  assert.deepEqual(d.complaints.filter((text) => !text.includes('example.com')), [])
+})

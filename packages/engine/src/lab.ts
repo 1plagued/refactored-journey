@@ -52,14 +52,32 @@ export function checkGoals(config: NetworkConfig, goals: Goal[]): GoalResult[] {
   })
 }
 
-export function describeFailure({ from, to, ip, expect }: Goal): string {
-  return expect === 'reach' ? `${from} can't reach ${to} (${ip})` : `${from} can reach ${to} (${ip}), but should be blocked`
+/**
+ * Failed checks in plain words, one sentence for each machine that is worst off. Addresses come
+ * from `network`, which should be the healthy one if the player may have changed them.
+ */
+export function describeFailures(results: GoalResult[], network: NetworkConfig): string[] {
+  const sentences: string[] = []
+  const named = (id: string) => `${id} (${getDevice(network, id).interfaces[0]!.ip})`
+  for (const expect of ['reach', 'blocked'] as const) {
+    let left = results.filter((g) => !g.ok && g.expect === expect)
+    while (left.length) {
+      const count = new Map<string, number>()
+      for (const id of left.flatMap((g) => [g.from, g.to])) count.set(id, (count.get(id) ?? 0) + 1)
+      const [worst] = [...count].reduce((a, b) => (b[1] > a[1] ? b : a))
+      const others = left
+        .filter((g) => g.from === worst || g.to === worst)
+        .map((g) => named(g.from === worst ? g.to : g.from))
+      const list = others.length > 1 ? `${others.slice(0, -1).join(', ')} or ${others.at(-1)}` : others[0]
+      sentences.push(expect === 'reach' ? `${worst} can't reach ${list}.` : `${worst} should not be able to reach ${list}.`)
+      left = left.filter((g) => g.from !== worst && g.to !== worst)
+    }
+  }
+  return sentences
 }
 
 const failures = (config: NetworkConfig, goals: Goal[]): string[] =>
-  checkGoals(config, goals)
-    .filter((g) => !g.ok)
-    .map(describeFailure)
+  describeFailures(checkGoals(config, goals), config)
 
 /**
  * Start a lab from a healthy network. Every pair of hosts must be able to talk, apart from pairs
@@ -128,7 +146,7 @@ export function injectFault(lab: Lab, request: FaultRequest): Lab {
     const found = shuffle(options, random).find((c) => proveLab(lab.baseline, lab.goals, c) === undefined)
     if (found) {
       const broken: Lab = { ...lab, ...found }
-      return { ...broken, ticket: lab.ticket || symptoms(broken).join('\n') }
+      return { ...broken, ticket: lab.ticket || symptoms(broken).join('\n\n') }
     }
   }
   throw new LabError('No fault that fits the request would break this network in a way the player could see and fix.')
@@ -137,4 +155,15 @@ export function injectFault(lab: Lab, request: FaultRequest): Lab {
 /** What users would complain about. Says nothing about the cause. */
 export function symptoms(lab: Lab): string[] {
   return failures(lab.broken ?? lab.baseline, lab.goals)
+}
+
+/** A short title from the symptoms alone, for labs that nobody named. */
+export function headline(lab: Lab): string {
+  const failing = checkGoals(lab.broken ?? lab.baseline, lab.goals).filter((g) => !g.ok)
+  const involved = (id: string, goals: Goal[]) => goals.filter((g) => g.from === id || g.to === id).length
+  const cutOff = lab.baseline.devices.filter((d) => failing.length > 0 && involved(d.id, failing) === failing.length)
+  // With a single failing pair both ends qualify, and it is not clear which one is at fault.
+  if (cutOff.length !== 1) return failing.length ? "Several machines can't connect" : 'Nothing is broken'
+  const { id } = cutOff[0]!
+  return involved(id, failing) === involved(id, lab.goals) ? `${id} can't reach anything` : `${id} can't reach some machines`
 }

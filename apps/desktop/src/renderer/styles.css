@@ -1,0 +1,646 @@
+:root {
+  color-scheme: light dark;
+  --bench: light-dark(#e3e8eb, #12191e);
+  --panel: light-dark(#f6f8f9, #1a242b);
+  --raised: light-dark(#ffffff, #24313a);
+  --ink: light-dark(#16222b, #e4ebef);
+  --muted: light-dark(#52626d, #98a9b5);
+  --line: light-dark(#c6d0d6, #33434e);
+  --cable: light-dark(#83939d, #5f7280);
+  --chassis: light-dark(#33444f, #3c4f5c);
+  --jack: light-dark(#1a262d, #1a242b);
+  --accent: light-dark(#0a6f97, #4fb8e0);
+  --on-accent: light-dark(#ffffff, #0d1a21);
+  --amber: light-dark(#c77700, #ffb02e);
+  --good: light-dark(#157347, #4cc38a);
+  --bad: light-dark(#b83228, #ff8274);
+  --console: #0e1519;
+  --console-ink: #d5dfe5;
+
+  font: 400 15px/1.45 Barlow, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bench);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+button {
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.primary {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+  padding: 9px 12px;
+}
+
+button.primary:hover {
+  filter: brightness(1.08);
+}
+
+button.quiet {
+  background: none;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+button.quiet:hover {
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.problem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
+  color: var(--bad);
+  background: var(--panel);
+  border-bottom: 1px solid var(--bad);
+}
+
+/* The list of tickets ------------------------------------------------------------------------ */
+
+.desk {
+  flex: 1;
+  overflow: auto;
+  padding: 56px max(32px, calc(50% - 380px)) 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.desk h1 {
+  font: 600 44px/1 'Barlow Condensed', sans-serif;
+}
+
+.desk header p {
+  margin-top: 8px;
+  font-size: 17px;
+  color: var(--muted);
+}
+
+.desk h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.levels button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.levels strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.levels span {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.tickets {
+  list-style: none;
+}
+
+.tickets li:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.tickets li {
+  border-bottom: 1px solid var(--line);
+}
+
+.tickets button {
+  display: grid;
+  grid-template-columns: 116px 1fr auto;
+  align-items: baseline;
+  width: 100%;
+  padding: 11px 8px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.tickets button:hover {
+  background: var(--panel);
+}
+
+.tickets .status {
+  font-weight: 600;
+}
+
+.status.broken {
+  color: var(--bad);
+}
+
+.status.solved {
+  color: var(--good);
+}
+
+.status.healthy,
+.hints-used {
+  color: var(--muted);
+}
+
+.hints-used {
+  font-weight: 400;
+}
+
+/* An open ticket ----------------------------------------------------------------------------- */
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+.ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 20px 16px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+.ticket .back {
+  align-self: flex-start;
+  margin-left: -12px;
+}
+
+.ticket h1 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+  margin-top: -6px;
+}
+
+.report {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.grade {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.grade strong {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.grade.solved strong {
+  color: var(--good);
+}
+
+.grade.open strong {
+  color: var(--bad);
+}
+
+.grade ul {
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.grade li + li {
+  margin-top: 4px;
+}
+
+.hints {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.hints ol {
+  padding-left: 20px;
+}
+
+.hints li + li {
+  margin-top: 8px;
+}
+
+.ticket footer {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.ticket footer > .quiet {
+  margin-left: -12px;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.confirm p {
+  flex-basis: 100%;
+}
+
+.lab-id {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.lab-id code {
+  display: block;
+  font: 12px/1.5 'JetBrains Mono', monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.stage {
+  display: grid;
+  min-height: 0;
+}
+
+.divider {
+  height: 5px;
+  background: var(--line);
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.divider:hover {
+  background: var(--accent);
+}
+
+.divider:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The map ------------------------------------------------------------------------------------- */
+
+.map {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.canvas {
+  flex: 1;
+  min-height: 0;
+  --xy-background-color: var(--bench);
+}
+
+.map .react-flow__handle {
+  visibility: hidden;
+}
+
+.map .react-flow__node {
+  border-radius: 6px;
+}
+
+.map .react-flow__attribution {
+  background: none;
+  font-size: 10px;
+}
+
+.map .react-flow__attribution a {
+  color: var(--muted);
+}
+
+.react-flow__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.react-flow__controls-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 7px;
+}
+
+.react-flow__controls-button svg {
+  width: 100%;
+  fill: currentColor;
+}
+
+.device {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 128px;
+  height: 74px;
+  cursor: pointer;
+}
+
+.tape {
+  padding: 0 7px;
+  font: 600 16px/20px 'Barlow Condensed', sans-serif;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.device:hover .tape,
+.device[data-state] .tape {
+  border-color: var(--accent);
+}
+
+.device[data-state='active'] .tape {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.chassis {
+  fill: var(--chassis);
+}
+
+.glass,
+.jack {
+  fill: var(--jack);
+}
+
+.jack.used {
+  fill: var(--cable);
+}
+
+.screw {
+  fill: var(--cable);
+}
+
+.vent {
+  stroke: var(--jack);
+  stroke-width: 1.6;
+}
+
+.stand {
+  fill: none;
+  stroke: var(--chassis);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.cable line {
+  stroke: var(--cable);
+  stroke-width: 2.5;
+}
+
+.cable[data-live] line {
+  stroke: var(--ink);
+}
+
+.cable text {
+  font: 500 11px Barlow, sans-serif;
+  fill: var(--muted);
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: var(--bench);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.packet {
+  --color: var(--amber);
+  fill: var(--color);
+  stroke: var(--bench);
+  stroke-width: 2;
+  animation: cross var(--tick) linear both;
+}
+
+.packet.arp,
+.legend .arp {
+  --color: var(--muted);
+}
+
+.packet.reply,
+.legend .reply {
+  --color: var(--accent);
+}
+
+.packet.error,
+.legend .error {
+  --color: var(--bad);
+}
+
+@keyframes cross {
+  from {
+    transform: translate(var(--x1), var(--y1));
+  }
+  to {
+    transform: translate(var(--x2), var(--y2));
+  }
+}
+
+.playback {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 40px;
+  padding: 0 8px 0 14px;
+  white-space: nowrap;
+  overflow-x: auto;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.playback > .quiet {
+  margin-left: auto;
+}
+
+.playback .route {
+  font-weight: 600;
+}
+
+.playback button {
+  padding: 3px 10px;
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.picker button {
+  padding: 4px;
+}
+
+.picker svg,
+.tab .close svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.legend {
+  display: flex;
+  gap: 12px;
+}
+
+.legend span {
+  --color: var(--amber);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend span::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color);
+}
+
+/* Consoles ------------------------------------------------------------------------------------- */
+
+.consoles {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--console-ink);
+  background: var(--console);
+}
+
+.consoles > .empty {
+  margin: auto;
+  color: #93a4b0;
+}
+
+.tabs {
+  display: flex;
+  flex-shrink: 0;
+  overflow-x: auto;
+  background: #1a242b;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  border-top: 2px solid transparent;
+}
+
+.tab[data-active] {
+  background: var(--console);
+  border-top-color: #4fb8e0;
+}
+
+.tab button {
+  color: #a3b3be;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  white-space: nowrap;
+}
+
+.tab[data-active] button,
+.tab button:hover {
+  color: var(--console-ink);
+}
+
+.tab button:focus-visible {
+  outline-color: #4fb8e0;
+  outline-offset: -3px;
+}
+
+.tab .close {
+  padding: 6px 10px 6px 0;
+}
+
+.screens {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.screen {
+  position: absolute;
+  inset: 8px 4px 6px 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The cable still lights up, so you can follow the path without movement. */
+  .packet {
+    animation: none;
+    transform: translate(calc((var(--x1) + var(--x2)) / 2), calc((var(--y1) + var(--y2)) / 2));
+  }
+}
