@@ -94,18 +94,15 @@ to reverse until then.
 ### v0.4: installers and updates
 - [x] A **Check for updates** button: check, download, then restart to finish. It only looks when pressed
 - [ ] Windows `.exe`, macOS `.dmg`, Linux AppImage and `.deb`, built automatically
-- [ ] A real update from one installed version to the next, tried on each system. So far the button has
-  only been tested against a pretend release
+- [ ] A real update from one installed version to the next, tried on each system. A test installs an old
+  version, has it update itself, and checks that tickets and the agent's connection survive
+- [ ] The first release. The Release workflow makes a draft, and publishing it is a person's job
 - Releases go on this repo, which is public, so installed apps can see them
 - Updates on macOS need a signed app. Until then the button opens the download page there. Once we can
   sign, set `manual` to false in `main/index.ts` and build a `.zip` next to the `.dmg`
-- electron-builder's `publish` setting has to name the repo that holds the releases, and so does
-  `DOWNLOADS` in `main/index.ts`
-- Without paid code signing, Windows and macOS show a scary warning on first open.
-  Apple's developer program is a yearly fee. That's a decision for when we get here.
+- One Mac download covers Intel and Apple chips. It's twice the size, but nobody has to know which they have
+- Windows and Linux are for Intel and AMD processors only, so far
 - Agents start the MCP server with the app's own program, so leave Electron's `runAsNode` fuse on
-- An AppImage runs from a new folder each time, so connecting an agent there has to point at the
-  AppImage file itself
 
 ### v1.0: something you'd hand to a stranger
 - Drag-and-drop network builder, save and share labs as files
@@ -145,6 +142,8 @@ It's a long way off, but three choices now keep it possible:
   instead of meaning `end`. The app does both properly.
 - Playing the same lab in the app and the terminal at once isn't handled. The last change wins.
 - An agent has to be connected again if the app is moved to another folder.
+- On Windows, an update stops the server a connected agent is using. Restart the agent to get it back.
+- Uninstalling leaves Packetfall in the settings of the agents it was connected to.
 - There's one built-in network. Agents can design their own.
 - Lab files hold the answer in plain text, so don't peek.
 
@@ -153,4 +152,7 @@ It's a long way off, but three choices now keep it possible:
 1. **Name.** Is Packetfall good? If so, I can rename the GitHub repo.
 2. **License.** The repo is public but has no license, so people can read the code but not reuse it.
    Pick one if you want them to.
-3. **Apple's developer program.** Without it, Mac players download each update by hand.
+3. **Signing.** Without it, both Windows and macOS warn people on first open, and:
+   - On macOS, players download each update by hand. Fixing that takes Apple's developer program, a yearly fee.
+   - On Windows 11 PCs with Smart App Control on, Windows can block Packetfall completely. Fixing that takes
+     a code signing certificate.

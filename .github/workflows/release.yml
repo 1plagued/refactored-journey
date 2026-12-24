@@ -1,0 +1,54 @@
+# Builds the version in apps/desktop/package.json and puts it in a draft release. Start it from the Actions tab.
+# Nobody can see or get the draft until you publish it, and that also makes the tag.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Drafts are hidden from anyone who can't.
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::error::There is already a release or a draft for v$version. Raise the version in apps/desktop/package.json, or delete the draft."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  installers:
+    needs: version
+    uses: ./.github/workflows/installers.yml
+
+  draft:
+    needs: [version, installers]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: installers
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" installers/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --title "Packetfall $VERSION" --generate-notes

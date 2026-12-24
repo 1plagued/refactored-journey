@@ -11,6 +11,9 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
 - `npm run app`: build and open the desktop app (`npm run app:dev` reloads as you edit)
 - `npm test`: all tests except the app's
 - `npm run test:app`: build the app and drive it in a hidden window
+- `npm run dist -w apps/desktop`: build this system's installers into `apps/desktop/dist`
+- `npm run test:installers -w apps/desktop`: build them, then install, update and drive the result. Outside
+  CI it skips whatever would change the computer itself
 - `node --test packages/engine/test/forwarding.test.ts`: one test file
 - `npm run typecheck`
 - `npm run play`: play the newest lab in a terminal, or make one if there are none
@@ -59,6 +62,10 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
 - Tests must never touch real agent settings. `drive.ts` swaps the home and settings folders.
 - The app's version is the one in `apps/desktop/package.json`. Updates compare it, so raise it for every
   release.
+- To release: merge the new version, start the Release workflow from GitHub's Actions tab, then check the draft
+  and publish it. Never publish it yourself: every installed app is offered it.
+- Installer names in `electron-builder.ts` carry no version. An AppImage has to keep its name when it updates,
+  or agents lose it.
 - `updates.ts` never checks or downloads by itself. To practise in a copy that runs from source, put a
   `dev-app-update.yml` in `apps/desktop`. See the update test in `app.e2e.ts`.
 - Console keys live in `line-editor.ts`, which needs no terminal or window to test.
