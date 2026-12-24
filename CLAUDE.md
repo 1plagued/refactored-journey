@@ -8,7 +8,9 @@ through a Cisco-style CLI. See `PLAN.md` for the roadmap and the reasons behind 
 Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no build step.
 
 - `npm install`
-- `npm test`: all tests
+- `npm run app`: build and open the desktop app (`npm run app:dev` reloads as you edit)
+- `npm test`: all tests except the app's
+- `npm run test:app`: build the app and drive it in a hidden window
 - `node --test packages/engine/test/forwarding.test.ts`: one test file
 - `npm run typecheck`
 - `npm run play`: play the newest lab in a terminal, or make one if there are none
@@ -20,7 +22,8 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
 - `packages/store`: lab files on disk (`PACKETFALL_HOME`, default `~/.packetfall`)
 - `packages/mcp`: MCP server, a thin layer over engine and store
 - `packages/play`: terminal client
-- `apps/desktop`: Electron app, not started (v0.2)
+- `apps/desktop`: Electron app. `src/main` owns the files, `src/preload` is the bridge, and
+  `src/renderer` is the window. `src/shared/api.ts` lists everything the window can ask for
 
 ## Rules that must hold
 
@@ -32,9 +35,12 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
    The fix is a list of CLI commands, so the proof also shows the player can type it.
 4. **No spoilers over MCP.** Before a lab is solved, tools return symptoms only, plus one hint at a
    time from `give_hint`. Never return the fault, its device or its fix.
-5. **It runs on Windows, macOS and Linux.** Use `node:path` and `node:os` for paths. Keep npm
+5. **One grader.** Every client grades with `LabStore.grade`, so they can't disagree.
+6. **The window is untrusted.** The renderer has no Node access and no network. It never receives the
+   fault: `labs.ts` sends only the hints already given, and the cause once the lab is solved.
+7. **It runs on Windows, macOS and Linux.** Use `node:path` and `node:os` for paths. Keep npm
    scripts free of shell syntax such as `&&`, `rm` or `VAR=x`.
-6. **Nothing but MCP messages on stdout in `packages/mcp`.** Log to stderr.
+8. **Nothing but MCP messages on stdout in `packages/mcp`.** Log to stderr.
 
 ## Conventions
 
@@ -45,6 +51,9 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
   picks it up and proves every place it can be applied.
 - Adding a CLI command: add a pattern to the table for its mode in `cli/`. Abbreviations, `?` and
   tab completion come from the pattern.
+- Everything in `apps/desktop` is a dev dependency on purpose. It all gets bundled.
+- The icon is `apps/desktop/build/icon.svg`. After editing it, run `npm run icon -w apps/desktop`.
+- Console keys live in `line-editor.ts`, which needs no terminal or window to test.
 - When behavior differs from real gear on purpose, list it in `PLAN.md` under "Where it's simpler
   than real gear".
 - Use our own names and icons, not Cisco's.
@@ -53,5 +62,5 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
 
 ## Scope
 
-v0.1 is the engine, five faults, MCP and terminal play. Don't add OSPF, spanning tree, ACLs or
+v0.1 was the engine, five faults, MCP and terminal play. v0.2 is the desktop app. Don't add OSPF, spanning tree, ACLs or
 DHCP early. Story mode is v10. Keep it possible, but don't build for it.
