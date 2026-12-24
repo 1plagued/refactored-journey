@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, session, shell } from 'electron'
+import { app, autoUpdater as systemUpdater, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, session, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { AppImageUpdater, autoUpdater } from 'electron-updater'
 import { LabStore } from '@packetfall/store'
@@ -76,6 +76,9 @@ function answerWindow(store: LabStore): void {
   // time, so an AppImage can end up with that file too.
   const updater = ownAppImage(process.execPath, process.env) ? new AppImageUpdater() : autoUpdater
   if (practice) updater.forceDevUpdateConfig = true
+  // An AppImage starts its new version before this one has quit, and only one copy may run. electron-updater sends
+  // this through Electron's own updater once the new version is in place.
+  systemUpdater.on('before-quit-for-update', () => app.releaseSingleInstanceLock())
   const api: Api = {
     ...labApi(store),
     ...agentApi(() => ({

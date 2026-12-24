@@ -53,6 +53,8 @@ function install(kind: Kind, version: string): string {
     }
     case 'AppImage': {
       const program = join(apps, 'Packetfall-linux.AppImage')
+      // Linux won't write into a program that is still running, but it can be swapped for another.
+      rmSync(program, { force: true })
       copyFileSync(file('Packetfall-linux.AppImage'), program)
       chmodSync(program, 0o755)
       return program
@@ -102,8 +104,8 @@ async function buildOld(): Promise<void> {
   })
 }
 
-/** Processes of the installed app, leaving out its helpers and any server an agent started. */
-function running(): number[] {
+/** Processes of the installed app, leaving out its helpers, any server an agent started, and the ones in `others`. */
+function running(others: number[] = []): number[] {
   const list =
     process.platform === 'win32'
       ? execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='Packetfall.exe'" | % { "$($_.ProcessId) $($_.CommandLine)" }`])
@@ -112,13 +114,12 @@ function running(): number[] {
     .split('\n')
     .filter((line) => (process.platform === 'win32' || /^\s*\d+ \S*\/packetfall( |$)/.test(line)) && !/--type=|mcp\.js|^\s*$/.test(line))
     .map((line) => parseInt(line, 10))
+    .filter((id) => !others.includes(id))
 }
 
-async function runningOnce(enough: (ids: number[]) => boolean): Promise<number[]> {
-  const until = Date.now() + 120_000
-  let ids = running()
-  for (; !enough(ids) && Date.now() < until; ids = running()) await wait(1000)
-  return ids
+/** Wait up to two minutes for something to be true. */
+async function until(ready: () => boolean, what: string): Promise<void> {
+  for (const end = Date.now() + 120_000; !ready(); await wait(500)) assert.ok(Date.now() < end, `gave up waiting until ${what}`)
 }
 
 /** Start the server exactly as an agent would, from the settings the app wrote, and ask it for the labs. */
@@ -134,6 +135,8 @@ let built: Promise<void> | undefined
 for (const kind of kinds) {
   test(`an older version becomes the new one, and keeps your tickets and your agent (${kind})`, async () => {
     await (built ??= buildOld())
+    // On your own computer, these are yours.
+    const before = running()
     let program = install(kind, OLD)
     const home = mkdtempSync(join(work, 'home-'))
     if (kind === 'deb') {
@@ -168,15 +171,19 @@ for (const kind of kinds) {
       await press('Update')
       const restart = old.page.getByRole('button', { name: 'Restart to finish' })
       await restart.waitFor({ timeout: 120_000 })
-      const closed = old.app.waitForEvent('close', { timeout: 120_000 })
+      const main = old.app.process()
       await restart.click()
-      await closed
-      const back = await runningOnce((ids) => ids.length > 0)
-      assert.equal(back.length, 1, 'the app opens again by itself')
-      // Let it finish starting, then stop it so the test can start one it controls.
-      await wait(2000)
-      for (const id of back) process.kill(id)
-      assert.deepEqual(await runningOnce((ids) => ids.length === 0), [])
+      // Not when its output closes: the folder an AppImage runs from holds on to that until the new version quits too.
+      await until(() => main.exitCode !== null || main.signalCode !== null, 'the old version has quit')
+      try {
+        await until(() => running(before).length > 0, 'the new version has opened by itself')
+        await wait(3000)
+        assert.equal(running(before).length, 1, 'the new version stays open, once')
+      } finally {
+        // The rest of the test needs one it can control.
+        for (const id of running(before)) process.kill(id)
+      }
+      await until(() => running(before).length === 0, 'the new version has quit')
     }
     await agent.close()
 

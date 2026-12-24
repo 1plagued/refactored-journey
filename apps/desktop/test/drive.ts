@@ -41,7 +41,8 @@ export async function launch({ folder = APP, program = INSTALLED, home: kept }: 
     ...(program && { executablePath: program }),
     args: [
       ...(program ? [] : [folder]),
-      `--user-data-dir=${join(home, 'profile')}`,
+      // Linux finds it through XDG_CONFIG_HOME, which an app that restarts itself keeps. It would lose this flag.
+      ...(process.platform === 'linux' ? [] : [`--user-data-dir=${join(home, 'profile')}`]),
       // GitHub's Linux machines don't allow the sandbox helper. An installed app has to cope with that by itself.
       ...(linuxRunner && !program ? ['--no-sandbox'] : []),
     ],
@@ -51,6 +52,7 @@ export async function launch({ folder = APP, program = INSTALLED, home: kept }: 
       PACKETFALL_HOME: home,
       PACKETFALL_HIDDEN: linuxRunner ? '' : '1',
       CLAUDE_CONFIG_DIR: home,
+      XDG_CONFIG_HOME: join(home, 'profile'),
     },
   })
   mkdirSync(join(home, 'Claude'), { recursive: true })
