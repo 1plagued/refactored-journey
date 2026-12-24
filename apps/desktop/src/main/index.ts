@@ -1,10 +1,12 @@
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, ipcMain, Menu, nativeTheme, session } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, session } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { LabStore } from '@packetfall/store'
 import icon from '../../build/icon.png?asset'
-import { API_METHODS } from '../shared/api.ts'
+import { API_METHODS, LABS_CHANGED } from '../shared/api.ts'
+import type { Api } from '../shared/api.ts'
+import { agentApi } from './agents.ts'
 import { labApi } from './labs.ts'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
@@ -60,8 +62,18 @@ function menu(): Menu {
   ])
 }
 
-function answerWindow(): void {
-  const api = labApi(new LabStore())
+function answerWindow(store: LabStore): void {
+  const api: Api = {
+    ...labApi(store),
+    ...agentApi(() => ({
+      home: app.getPath('home'),
+      appData: app.getPath('appData'),
+      env: process.env,
+      program: process.execPath,
+      server: join(here, 'mcp.js'),
+      copy: (text) => clipboard.writeText(text),
+    })),
+  }
   for (const name of API_METHODS) {
     const run = api[name] as (...args: unknown[]) => Promise<unknown>
     ipcMain.handle(name, (event, ...args) => {
@@ -89,7 +101,14 @@ else {
     // Macs ignore the window's icon. An installed app gets its dock icon from the bundle instead.
     if (!app.isPackaged) app.dock?.setIcon(icon)
     Menu.setApplicationMenu(menu())
-    answerWindow()
+    const store = new LabStore()
+    answerWindow(store)
     open()
+    try {
+      store.watch(() => window?.webContents.send(LABS_CHANGED))
+    } catch (error) {
+      // The list still refreshes whenever the window gets focus.
+      console.error("Can't watch for new labs:", error)
+    }
   })
 }

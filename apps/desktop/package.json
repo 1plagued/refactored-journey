@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@packetfall/engine": "0.1.0",
+    "@packetfall/mcp": "0.1.0",
     "@packetfall/store": "0.1.0",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",

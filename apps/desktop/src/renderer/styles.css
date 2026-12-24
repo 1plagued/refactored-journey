@@ -99,15 +99,23 @@ button.quiet:hover {
   color: var(--muted);
 }
 
-.problem {
+.notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding: 8px 16px;
-  color: var(--bad);
   background: var(--panel);
-  border-bottom: 1px solid var(--bad);
+  border-bottom: 1px solid var(--accent);
+}
+
+.notice strong {
+  font-weight: 600;
+}
+
+.notice.problem {
+  color: var(--bad);
+  border-color: var(--bad);
 }
 
 /* The list of tickets ------------------------------------------------------------------------ */
@@ -208,6 +216,70 @@ button.quiet:hover {
 
 .hints-used {
   font-weight: 400;
+}
+
+.new {
+  margin-left: 10px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.desk .about {
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.agents {
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.agents li {
+  display: grid;
+  grid-template-columns: 116px 1fr auto;
+  align-items: center;
+  min-height: 50px;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.agents strong {
+  font-weight: 500;
+}
+
+.agents span {
+  color: var(--muted);
+}
+
+.agents .connected {
+  font-weight: 600;
+  color: var(--good);
+}
+
+.desk details {
+  margin-top: 12px;
+}
+
+.desk summary {
+  width: fit-content;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.desk details p {
+  margin-top: 10px;
+}
+
+.desk pre {
+  margin: 8px 0;
+  padding: 12px 14px;
+  font: 12px/1.5 'JetBrains Mono', monospace;
+  color: var(--console-ink);
+  background: var(--console);
+  border-radius: 5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 /* An open ticket ----------------------------------------------------------------------------- */

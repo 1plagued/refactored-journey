@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Tier } from '@packetfall/engine'
 import type { LabSummary } from '../shared/api.ts'
-import { api } from './api.ts'
+import { AgentSetup } from './AgentSetup.tsx'
 
 const LEVELS: { tier?: Tier; name: string; about: string }[] = [
   { name: 'Anything', about: 'Could be any fault' },
@@ -12,26 +12,19 @@ const LEVELS: { tier?: Tier; name: string; about: string }[] = [
 
 const STATUS = { broken: 'Open', solved: 'Fixed', healthy: 'Not broken yet' }
 
-export function TicketList({ onOpen, onProblem }: { onOpen(id: string): void; onProblem(error: unknown): void }) {
-  const [labs, setLabs] = useState<LabSummary[]>()
+export function TicketList({ labs, unread, onCreate, onOpen, onProblem }: {
+  labs: LabSummary[] | undefined
+  unread: string[]
+  onCreate(tier?: Tier): Promise<void>
+  onOpen(id: string): void
+  onProblem(error: unknown): void
+}) {
   const [busy, setBusy] = useState(false)
-
-  const refresh = useCallback(() => void api.listLabs().then(setLabs, onProblem), [onProblem])
-  useEffect(() => {
-    refresh()
-    // Your agent may have made a lab while you were in another window.
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
-  }, [refresh])
 
   const create = async (tier?: Tier) => {
     setBusy(true)
-    try {
-      onOpen(await api.newLab(tier))
-    } catch (error) {
-      onProblem(error)
-      setBusy(false)
-    }
+    await onCreate(tier)
+    setBusy(false)
   }
 
   return (
@@ -61,13 +54,18 @@ export function TicketList({ onOpen, onProblem }: { onOpen(id: string): void; on
             <li key={lab.id}>
               <button onClick={() => onOpen(lab.id)}>
                 <span className={`status ${lab.status}`}>{STATUS[lab.status]}</span>
-                <span className="title">{lab.title}</span>
+                <span className="title">
+                  {lab.title}
+                  {unread.includes(lab.id) && <span className="new">New</span>}
+                </span>
                 {lab.hintsUsed > 0 && <span className="hints-used">{lab.hintsUsed === 1 ? '1 hint' : `${lab.hintsUsed} hints`}</span>}
               </button>
             </li>
           ))}
         </ul>
       </section>
+
+      <AgentSetup onProblem={onProblem} />
     </main>
   )
 }

@@ -1,8 +1,8 @@
-import type { Api } from '../shared/api.ts'
+import type { Bridge } from '../shared/api.ts'
 
 declare global {
   interface Window {
-    packetfall: Api
+    packetfall: Bridge
   }
 }
 

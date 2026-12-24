@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron } from 'playwright-core'
@@ -9,6 +9,8 @@ export interface Driver {
   app: ElectronApplication
   page: Page
   store: LabStore
+  /** Stands in for the home and settings folders, so no test can touch your real agents. */
+  home: string
   /** Problems the page reported: errors, warnings and blocked files. */
   complaints: string[]
   /** Click a device on the map, type into its console and return everything on that screen. */
@@ -19,7 +21,7 @@ export interface Driver {
 /** Where the built app is. It can't end in a slash: on Windows that would escape the quote Playwright puts after it. */
 export const APP = resolve(import.meta.dirname, '..')
 
-/** Start the built app in a hidden window, with its own empty lab folder. */
+/** Start the built app in a hidden window, with its own empty lab folder and a computer that has only the Claude app. */
 export async function launch(folder = APP): Promise<Driver> {
   const linuxRunner = process.platform === 'linux' && Boolean(process.env['CI'])
   const home = mkdtempSync(join(tmpdir(), 'packetfall-app-'))
@@ -31,16 +33,26 @@ export async function launch(folder = APP): Promise<Driver> {
       ...(linuxRunner ? ['--no-sandbox'] : []),
     ],
     // Hidden windows seem to draw about once a second on those machines, and nobody is there to be disturbed.
-    env: { ...(process.env as Record<string, string>), PACKETFALL_HOME: home, PACKETFALL_HIDDEN: linuxRunner ? '' : '1' },
+    env: {
+      ...(process.env as Record<string, string>),
+      PACKETFALL_HOME: home,
+      PACKETFALL_HIDDEN: linuxRunner ? '' : '1',
+      CLAUDE_CONFIG_DIR: home,
+    },
   })
+  mkdirSync(join(home, 'Claude'))
+  await app.evaluate(({ app }, folder) => (app.setPath('home', folder), app.setPath('appData', folder)), home)
   const page = await app.firstWindow()
   const complaints: string[] = []
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && complaints.push(m.text()))
   page.on('pageerror', (error) => complaints.push(String(error)))
+  // It may have looked for agents before the folders were swapped.
+  await page.reload()
   await page.getByRole('heading', { name: 'New ticket' }).waitFor()
   return {
     app,
     page,
+    home,
     store: new LabStore(join(home, 'labs')),
     complaints,
     async type(device, ...lines) {
