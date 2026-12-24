@@ -96,7 +96,7 @@ to reverse until then.
 - [ ] Windows `.exe`, macOS `.dmg`, Linux AppImage and `.deb`, built automatically
 - [ ] A real update from one installed version to the next, tried on each system. So far the button has
   only been tested against a pretend release
-- Updates need releases that anyone can download, so not from a private repo (see Decisions)
+- Releases go on this repo, which is public, so installed apps can see them
 - Updates on macOS need a signed app. Until then the button opens the download page there. Once we can
   sign, set `manual` to false in `main/index.ts` and build a `.zip` next to the `.dmg`
 - electron-builder's `publish` setting has to name the repo that holds the releases, and so does
@@ -151,7 +151,6 @@ It's a long way off, but three choices now keep it possible:
 ## Decisions for you
 
 1. **Name.** Is Packetfall good? If so, I can rename the GitHub repo.
-2. **License.** None needed while the repo is private. Pick one before making it public.
-3. **Where releases live.** The update button can't see a private repo. Either make this repo public, or
-   keep the code private and put only the installers in a second, public repo.
-4. **Apple's developer program.** Without it, Mac players download each update by hand.
+2. **License.** The repo is public but has no license, so people can read the code but not reuse it.
+   Pick one if you want them to.
+3. **Apple's developer program.** Without it, Mac players download each update by hand.
