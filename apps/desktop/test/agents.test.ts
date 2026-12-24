@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -58,6 +58,38 @@ test('an agent has to be connected again after the app moves', async () => {
   assert.equal((await api.agents()).agents[0]!.state, 'ready')
   await api.connectAgent('claude-desktop')
   assert.equal(read().mcpServers.packetfall.command, '/elsewhere/Packetfall')
+})
+
+test('an AppImage is started by its file, because it unpacks somewhere new each time', async () => {
+  const inside = { program: '/tmp/.mount_a1/packetfall', server: '/tmp/.mount_a1/resources/app.asar/out/main/mcp.js' }
+  const { at, api, file, read } = computer('appimage', { ...inside, env: { PATH: '', APPIMAGE: '/apps/Packetfall.AppImage', APPDIR: '/tmp/.mount_a1' } })
+  installClaude(file)
+  await api.connectAgent('claude-desktop')
+  assert.equal(read().mcpServers.packetfall.command, '/apps/Packetfall.AppImage')
+  assert.equal(JSON.stringify(read()).includes('.mount_a1'), false)
+
+  Object.assign(at, { program: '/tmp/.mount_b2/packetfall', server: '/tmp/.mount_b2/resources/app.asar/out/main/mcp.js' })
+  at.env['APPDIR'] = '/tmp/.mount_b2'
+  assert.equal((await api.agents()).agents[0]!.state, 'connected')
+})
+
+test('an app that some other AppImage started is still found by its own path', async () => {
+  const { api } = computer('other-appimage', { env: { PATH: '', APPIMAGE: '/apps/Terminal.AppImage', APPDIR: '/tmp/.mount_t' } })
+  assert.equal(JSON.parse((await api.agents()).settings).mcpServers.packetfall.command, '/apps/Packetfall')
+})
+
+test('a Mac app has to be in its final place before an agent is pointed at it', async () => {
+  const passing = ['/Volumes/Packetfall 0.4.0-universal', '/private/var/folders/x/T/AppTranslocation/1B2C/d']
+  for (const [i, folder] of [...passing, '/Applications', '/Volumes/Big Disk/Applications'].entries()) {
+    const { api, file } = computer(`place-${i}`, { program: `${folder}/Packetfall.app/Contents/MacOS/Packetfall` })
+    installClaude(file)
+    if (!passing.includes(folder)) await api.connectAgent('claude-desktop')
+    else {
+      await assert.rejects(api.connectAgent('claude-desktop'), /Applications folder/)
+      await assert.rejects(api.copyAgentSettings(), /Applications folder/)
+      assert.equal(existsSync(file), false)
+    }
+  }
 })
 
 test('an agent uses the same lab folder as the app', async () => {

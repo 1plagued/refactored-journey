@@ -92,6 +92,13 @@ test('a failure is explained in plain words, and can be tried again', async () =
   assert.equal((await api.updateStatus()).state, 'ready')
 })
 
+test("a copy that can't look for updates never claims to be the newest", async () => {
+  const { api, updater } = setup(undefined)
+  updater.checkForUpdates = async () => null as never
+  await assert.rejects(api.checkForUpdates(), /couldn't check for updates/)
+  assert.equal((await api.updateStatus()).state, 'unchecked')
+})
+
 test('a copy that runs from source points to git instead', async () => {
   const seen: UpdateStatus[] = []
   const api = updateApi({ version: '1.0.0', manual: false, openDownloads: async () => {}, tell: (status) => void seen.push(status) })

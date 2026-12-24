@@ -37,7 +37,9 @@ export function updateApi({ version, updater, manual, openDownloads, tell }: Set
       move({ state: 'checking' })
       try {
         const found = await updater.checkForUpdates()
-        move(found?.isUpdateAvailable ? { state: 'available', next: found.updateInfo.version, manual } : { state: 'current' })
+        // It gives nothing back when it didn't look, which isn't the same as being up to date.
+        if (!found) throw new Error('The updater is switched off in this copy.')
+        move(found.isUpdateAvailable ? { state: 'available', next: found.updateInfo.version, manual } : { state: 'current' })
       } catch (error) {
         console.error('Update check failed:', error)
         move({ state: 'unchecked' })
