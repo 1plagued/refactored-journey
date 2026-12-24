@@ -39,6 +39,18 @@ export interface Agents {
   settings: string
 }
 
+export interface UpdateStatus {
+  /** The version that is running. */
+  version: string
+  /** `source` means this copy runs from the code, so there is nothing to install. */
+  state: 'unchecked' | 'checking' | 'source' | 'current' | 'available' | 'downloading' | 'ready'
+  /** The newer version, once one is found. */
+  next?: string
+  percent?: number
+  /** This system can't install updates by itself, so the player has to download it. */
+  manual?: boolean
+}
+
 /** Everything the window can ask the main process to do. */
 export interface Api {
   listLabs(): Promise<LabSummary[]>
@@ -52,16 +64,23 @@ export interface Api {
   agents(): Promise<Agents>
   connectAgent(id: AgentId): Promise<Agents>
   copyAgentSettings(): Promise<void>
+  updateStatus(): Promise<UpdateStatus>
+  checkForUpdates(): Promise<void>
+  /** Downloads the update, or opens the download page where it has to be done by hand. */
+  getUpdate(): Promise<void>
+  installUpdate(): Promise<void>
 }
 
 /** What the page sees as `window.packetfall`. */
 export interface Bridge extends Api {
   /** Calls back when another program, such as your agent, changes a lab. Returns a way to stop. */
   onLabsChanged(listener: () => void): () => void
+  onUpdateStatus(listener: (status: UpdateStatus) => void): () => void
 }
 
-/** The one message the main process sends without being asked. */
+/** The messages the main process sends without being asked. */
 export const LABS_CHANGED = 'labs-changed'
+export const UPDATE_STATUS = 'update-status'
 
 export const API_METHODS: (keyof Api)[] = [
   'listLabs',
@@ -75,4 +94,8 @@ export const API_METHODS: (keyof Api)[] = [
   'agents',
   'connectAgent',
   'copyAgentSettings',
+  'updateStatus',
+  'checkForUpdates',
+  'getUpdate',
+  'installUpdate',
 ]

@@ -1,13 +1,16 @@
+import { existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, session } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, session, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
+import { autoUpdater } from 'electron-updater'
 import { LabStore } from '@packetfall/store'
 import icon from '../../build/icon.png?asset'
-import { API_METHODS, LABS_CHANGED } from '../shared/api.ts'
+import { API_METHODS, LABS_CHANGED, UPDATE_STATUS } from '../shared/api.ts'
 import type { Api } from '../shared/api.ts'
 import { agentApi } from './agents.ts'
 import { labApi } from './labs.ts'
+import { updateApi } from './updates.ts'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const page = join(here, '../renderer/index.html')
@@ -19,6 +22,10 @@ function isOurPage(address: string): boolean {
   if (devServer) return address.startsWith(devServer)
   return address.startsWith('file:') && relative(page, fileURLToPath(address)) === ''
 }
+
+const DOWNLOADS = 'https://github.com/1plagued/refactored-journey/releases/latest'
+/** Lets a copy that runs from source practise updating. electron-updater reads this file, and installed apps ignore it. */
+const practice = !app.isPackaged && existsSync(join(app.getAppPath(), 'dev-app-update.yml'))
 
 let window: BrowserWindow | undefined
 
@@ -63,6 +70,7 @@ function menu(): Menu {
 }
 
 function answerWindow(store: LabStore): void {
+  if (practice) autoUpdater.forceDevUpdateConfig = true
   const api: Api = {
     ...labApi(store),
     ...agentApi(() => ({
@@ -73,6 +81,14 @@ function answerWindow(store: LabStore): void {
       server: join(here, 'mcp.js'),
       copy: (text) => clipboard.writeText(text),
     })),
+    ...updateApi({
+      version: app.getVersion(),
+      ...((app.isPackaged || practice) && { updater: autoUpdater }),
+      // macOS only lets signed apps replace themselves, and we don't have a certificate yet.
+      manual: process.platform === 'darwin',
+      openDownloads: () => shell.openExternal(DOWNLOADS),
+      tell: (status) => window?.webContents.send(UPDATE_STATUS, status),
+    }),
   }
   for (const name of API_METHODS) {
     const run = api[name] as (...args: unknown[]) => Promise<unknown>

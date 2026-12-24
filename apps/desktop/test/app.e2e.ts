@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -221,18 +223,68 @@ test('the page is walled off from the computer and the internet', async () => {
   assert.equal(d.app.windows().length, 1)
 })
 
-test('the app works from a folder with an unusual name', async () => {
+/** Run a second copy of the app from another folder, with any extra files it should find there. */
+async function withCopy(name: string, files: Record<string, string>, work: (copy: Driver) => Promise<void>) {
   const parent = mkdtempSync(join(tmpdir(), 'packetfall-copy-'))
-  const folder = join(parent, 'My ~ [games] #1')
+  const folder = join(parent, name)
   for (const part of ['out', 'package.json']) cpSync(join(APP, part), join(folder, part), { recursive: true })
+  for (const [file, text] of Object.entries(files)) writeFileSync(join(folder, file), text)
   const copy = await launch(folder)
   try {
-    await copy.page.getByRole('button', { name: /^Tier 1/ }).click()
-    await copy.page.locator('.react-flow__node[data-id="SW1"]').waitFor()
+    await work(copy)
     assert.deepEqual(copy.complaints, [])
   } finally {
     await copy.close()
     rmSync(parent, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
+
+test('the app works from a folder with an unusual name', () =>
+  withCopy('My ~ [games] #1', {}, async ({ page }) => {
+    await page.getByRole('button', { name: /^Tier 1/ }).click()
+    await page.locator('.react-flow__node[data-id="SW1"]').waitFor()
+  }))
+
+test('a copy that runs from source says how to update', async () => {
+  await button('Check for updates').click()
+  await d.page.getByText('running from source').waitFor()
+})
+
+test('checking for updates finds a newer release', async () => {
+  const { version } = JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8'))
+  let released: string | undefined
+  const server = createServer((request, response) => {
+    if (!released || !request.url!.includes('latest')) return void response.writeHead(404).end('<h1>Not here</h1>')
+    const file = `Packetfall-${released}.zip`
+    response.end(`version: ${released}\nfiles:\n  - url: ${file}\n    sha512: AAAA\n    size: 1\npath: ${file}\nsha512: AAAA\n`)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const feed = `provider: generic\nurl: http://127.0.0.1:${(server.address() as AddressInfo).port}\nupdaterCacheDirName: packetfall-practice\n`
+  try {
+    await withCopy('copy', { 'dev-app-update.yml': feed }, async ({ app, page }) => {
+      const check = page.getByRole('button', { name: 'Check for updates' })
+      await check.click()
+      await page.getByText("couldn't check for updates").waitFor()
+
+      released = version
+      await check.click()
+      await page.getByText(`Version ${version} is the newest.`).waitFor()
+
+      released = '99.0.0'
+      await check.click()
+      await page.getByText(`Version 99.0.0 is out. You have ${version}.`).waitFor()
+      // Going any further would run a real installer, so only macOS, which opens a page instead, does.
+      if (process.platform !== 'darwin') return void (await page.getByRole('button', { name: 'Update', exact: true }).waitFor())
+      await app.evaluate(({ shell }) => {
+        shell.openExternal = async (url) => void ((globalThis as any).opened = url)
+      })
+      await page.getByRole('button', { name: 'Download' }).click()
+      await page.waitForTimeout(100)
+      assert.match(await app.evaluate(() => (globalThis as any).opened), /^https:\/\/github\.com\/.*\/releases\/latest$/)
+    })
+  } finally {
+    server.close()
+    server.closeAllConnections()
   }
 })
 

@@ -282,6 +282,15 @@ button.quiet:hover {
   user-select: text;
 }
 
+.updates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 8px;
+  color: var(--muted);
+}
+
 /* An open ticket ----------------------------------------------------------------------------- */
 
 .workspace {
