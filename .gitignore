@@ -5,3 +5,4 @@ out/
 .DS_Store
 .env*
 .claude/settings.local.json
+PLAN.md
