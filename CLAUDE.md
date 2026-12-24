@@ -1,7 +1,8 @@
 # Packetfall
 
 A desktop network simulator. An AI agent breaks a network over MCP, and the player fixes it
-through a Cisco-style CLI. See `PLAN.md` for the roadmap and the reasons behind decisions.
+through a Cisco-style CLI. The roadmap and the reasons behind decisions are in `PLAN.md`. That file is
+kept out of git, so it's only on the owner's computer: don't commit it or link to it.
 
 ## Commands
 
@@ -70,7 +71,7 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
   `dev-app-update.yml` in `apps/desktop`. See the update test in `app.e2e.ts`.
 - Console keys live in `line-editor.ts`, which needs no terminal or window to test.
 - When behavior differs from real gear on purpose, list it in `PLAN.md` under "Where it's simpler
-  than real gear".
+  than real gear", if you have that file.
 - Use our own names and icons, not Cisco's.
 - Tests describe network behavior ("floods an unknown destination in the same VLAN only"), not
   function names.

@@ -2,7 +2,7 @@
 
 A network simulator where an AI agent breaks the network and you fix it.
 
-Early days, but playable. See [PLAN.md](PLAN.md) for what's next.
+Early days, but playable.
 
 ## Install
 

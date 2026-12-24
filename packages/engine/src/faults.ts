@@ -120,7 +120,8 @@ const wrongVlan: Finder = (config, random) =>
 
 const wrongMask: Finder = (config, random) =>
   hostsWithGateway(config).flatMap(({ device, name, ip, mask, gateway }) => {
-    // Too small a subnet, so the gateway falls outside it. See "no proxy ARP" in PLAN.md.
+    // Too small a subnet, so the gateway falls outside it. Too big a one could still work on real
+    // gear, where proxy ARP hides it.
     const masks: string[] = []
     for (let length = prefixLength(mask)! + 1; length <= 30; length++) {
       const smaller = maskFromPrefix(length)
