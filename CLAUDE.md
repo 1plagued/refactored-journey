@@ -23,7 +23,8 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
 - `packages/mcp`: MCP server, a thin layer over engine and store
 - `packages/play`: terminal client
 - `apps/desktop`: Electron app. `src/main` owns the files, `src/preload` is the bridge, and
-  `src/renderer` is the window. `src/shared/api.ts` lists everything the window can ask for
+  `src/renderer` is the window. `src/shared/api.ts` lists everything the window can ask for.
+  `src/main/mcp.ts` is the MCP server agents start, and `agents.ts` connects them to it
 
 ## Rules that must hold
 
@@ -53,6 +54,9 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
   tab completion come from the pattern.
 - Everything in `apps/desktop` is a dev dependency on purpose. It all gets bundled.
 - The icon is `apps/desktop/build/icon.svg`. After editing it, run `npm run icon -w apps/desktop`.
+- `LabStore.watch` sees other programs' changes because every write starts as a temporary file in the
+  labs folder. Write lab files through `#write` only, or the app won't notice.
+- Tests must never touch real agent settings. `drive.ts` swaps the home and settings folders.
 - Console keys live in `line-editor.ts`, which needs no terminal or window to test.
 - When behavior differs from real gear on purpose, list it in `PLAN.md` under "Where it's simpler
   than real gear".
@@ -62,5 +66,6 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so there is no bui
 
 ## Scope
 
-v0.1 was the engine, five faults, MCP and terminal play. v0.2 is the desktop app. Don't add OSPF, spanning tree, ACLs or
+v0.1 was the engine, five faults, MCP and terminal play. v0.2 was the desktop app. v0.3 connects
+agents to it live. Don't add OSPF, spanning tree, ACLs or
 DHCP early. Story mode is v10. Keep it possible, but don't build for it.

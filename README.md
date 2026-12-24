@@ -23,14 +23,12 @@ Labs are saved in `.packetfall` in your home folder.
 
 ## Let an agent make the lab
 
-Packetfall has an MCP server. To add it to Claude Code, run this from the repo folder:
+In the app's ticket list, under **Your agent**, press **Connect** next to the Claude app or Claude
+Code. For any other agent, open **Another agent** and paste the settings it shows. Agents run
+Packetfall from this folder, so connect again if you move it.
 
-```
-claude mcp add packetfall -- node "<full path to this repo>/packages/mcp/src/main.ts"
-```
-
-Then ask for something like "give me a tier 2 ticket, no spoilers". The lab
-shows up in the app's ticket list. In a terminal, play it by its id:
+Then ask for something like "give me a tier 2 ticket, no spoilers". The ticket shows up in the app by
+itself, and so do any hints you ask for. In a terminal, play it by its id:
 
 ```
 npm run play -- <lab id>
